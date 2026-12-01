@@ -18,7 +18,11 @@ const SYMBOL_NAMES = { HUT: 'Beach hut', DECK: 'Deckchair', BUCK: 'Bucket and sp
 const stage = await createStage($('stage'), { label, filler: () => game.filler(!!game.fs), onProgress: k => { $('loadBar').style.width = (k * 100) + '%'; } });
 const wait = d => stage.wait(d), tween = (d, fn, e) => stage.tween(d, fn, e);
 stage.setGull(game.gullReel);
-$('loading').classList.add('off');
+// Loaded: swap the progress bar for a Play button. The cover stays up until the player presses it.
+let entered = false;
+function enter() { if (entered) return; entered = true; $('loading').classList.add('off'); }
+$('loadTrack').hidden = true; $('play').hidden = false;
+$('play').addEventListener('click', () => { sfx('click'); enter(); });
 window.__game = { game, stage };
 
 let busy = false, shownWin = 0, started = performance.now();
@@ -189,7 +193,7 @@ async function frenzy(trigger, already) {
 
 // ---------- controls ----------
 $('spin').addEventListener('click', () => { if (!auto) spin(); });
-addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); if (auto) stopAuto('stopped'); else spin(); } });
+addEventListener('keydown', e => { if (e.code === 'Space' && !e.repeat) { e.preventDefault(); if (!entered) enter(); else if (auto) stopAuto('stopped'); else spin(); } });
 function changeBet(d) {
   if (busy || auto) return;
   game.betIndex = Math.max(0, Math.min(game.bets.length - 1, game.betIndex + d));
@@ -321,11 +325,12 @@ window.__bench = {
       return realSpin();
     };
   },
-  spin: () => spin(),
+  enter,
+  spin: () => { enter(); return spin(); },
   market: MARKET.key,
   auto: { start: (n, lossX, winX = 0) => { runAuto(n, lossX * game.bet, winX * game.bet); }, left: () => (auto ? auto.left : 0), running: () => !!auto, stop: () => stopAuto('stopped') },
   busy: () => busy,
-  fastForward: (s, step) => stage.fastForward(s, step),
+  fastForward: (s, step) => { enter(); return stage.fastForward(s, step); },      // tests skip the cover
   realtime: () => stage.realtime(),
   stats: () => ({ ...stage.stats(), state: busy ? 'busy' : 'idle', balance: game.balance, freeSpins: game.fs ? game.fs.left : 0 }),
 };
