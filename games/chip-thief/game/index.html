@@ -3,7 +3,7 @@
 <head>
 <meta name="robots" content="noindex, nofollow">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>Chip Thief</title>
 <link rel="icon" href="data:,">
 <script type="importmap">
@@ -17,7 +17,10 @@
   :root { --navy: #0b1736; --navy2: #14265a; --cream: #fff3dc; --red: #d92f2c; --gold: #ffcf6b; --gold2: #f0a83a; --teal: #12999a;
     --glass: linear-gradient(rgba(26, 47, 102, .9), rgba(11, 23, 54, .92)); }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1736; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--cream); user-select: none; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1736; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: var(--cream); user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-text-size-adjust: 100%; }
+  /* Quick repeated taps (on Spin, on the stake buttons) must never zoom the page: this turns off the browser's double-tap
+     zoom everywhere. Pinch zoom is left alone so the rules text can still be enlarged. */
+  * { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
   #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
   button { font: inherit; color: inherit; cursor: pointer; }
   button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
