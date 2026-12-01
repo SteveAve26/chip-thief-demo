@@ -1,15 +1,18 @@
 // Chip Thief - what each market allows. Presentation rules only: nothing here touches outcomes or the maths.
 //
 // UK (Gambling Commission remote technical standards): no autoplay, no feature that speeds play up, at least
-// 2.5 seconds between spin starts. This is the default and what a UK build must ship with.
+// 2.5 seconds between spin starts. Online slot stakes are capped at 5 pounds a spin (2 pounds for ages 18 to 24,
+// which the operator enforces from the player's verified age). This is the default and what a UK build must ship with.
 //
 // INTL is an example profile for markets that allow autoplay under player-set limits (number of spins and a
 // loss limit chosen before it starts; it stops on a feature, on the jackpot, and when a limit is reached).
 // Each real market needs its own profile checked against that regulator's current rules before release.
 export const MARKETS = {
-  UK: { name: 'United Kingdom', minCycle: 2.5, autoplay: null },
+  // stakes and the demo balance are in pence
+  UK: { name: 'United Kingdom', minCycle: 2.5, autoplay: null, stakes: [10, 20, 50, 100, 200, 500], defaultStake: 100, demoBalance: 20000 },
   INTL: {
     name: 'International (example)', minCycle: 2.5,
+    stakes: [10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000], defaultStake: 100, demoBalance: 1000000,   // up to 500 pounds a spin
     autoplay: { counts: [10, 25, 50, 100], lossLimits: [5, 10, 20, 50, 100], winLimits: [0, 10, 50, 100] },   // limits in multiples of the stake; 0 = no single-win limit
   },
 };

@@ -10,6 +10,7 @@ const money = p => '£' + (p / 100).toLocaleString('en-GB', { minimumFractionDig
 const label = v => { const p = v * game.bet; return p >= 100000 ? '£' + (p / 100).toLocaleString('en-GB') : money(p); };
 const LEVELS = ['Peckish', 'Bold', 'Brazen', 'Menace'];
 const MARKET = currentMarket();
+game.bets = MARKET.stakes; game.betIndex = Math.max(0, MARKET.stakes.indexOf(MARKET.defaultStake)); game.balance = MARKET.demoBalance;   // stake range is a market rule
 const MIN_CYCLE = MARKET.minCycle;     // seconds between spin starts (2.5 under the UK remote technical standards)
 
 const FOOD_NAMES = { 1: 'Chips', 2: 'Sausage roll', 3: '99 ice cream', 5: 'Pasty', 10: 'Doughnuts', 25: 'Fish supper', 50: 'Seafood platter', 100: 'Chip van', 1000: 'Golden Fish Supper' };
