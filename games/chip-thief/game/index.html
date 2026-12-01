@@ -93,7 +93,8 @@
     font-weight: 900; font-size: 20px; letter-spacing: 2px; text-transform: uppercase; box-shadow: 0 0 0 2px #5a3410, 0 8px 22px rgba(0, 0, 0, .6), inset 0 2px 6px rgba(255, 220, 200, .35); }
   #play:active { transform: translateY(2px); }
   #loading small { font-size: 12px; letter-spacing: .6px; color: #f3e0bd; text-shadow: 0 1px 3px #000; }
-  @media (max-aspect-ratio: 3/4) { #loading .art { background-position: center top; background-size: 100% auto; -webkit-mask-image: linear-gradient(#000 62%, transparent 76%); mask-image: linear-gradient(#000 62%, transparent 76%); } }
+  /* screens taller than the artwork: pin it to the top, full width, and fade its lower edge into the blurred copy */
+  @media (max-aspect-ratio: 9/16) { #loading .art { background-position: center top; background-size: 100% auto; -webkit-mask-image: linear-gradient(#000 calc(177.7vw - 110px), transparent 177.7vw); mask-image: linear-gradient(#000 calc(177.7vw - 110px), transparent 177.7vw); } }
   /* --- bottom bar: one dark, gold-trimmed strip with the spin button set into its centre --- */
   #bottom { display: block; padding: 0 12px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(10, 4, 8, 0), rgba(10, 4, 8, .82) 55%); }
   #bar { position: relative; display: grid; grid-template-columns: 1fr 132px 1fr; align-items: center; max-width: 1180px; margin: 30px auto 0; min-height: 68px; padding: 6px 12px;
@@ -141,6 +142,9 @@
   #autoNote { position: fixed; left: 50%; bottom: calc(118px + env(safe-area-inset-bottom)); transform: translateX(-50%); opacity: 0; pointer-events: none; transition: opacity .3s; white-space: nowrap; z-index: 5; }
   #autoNote.on { opacity: 1; }
   @media (max-width: 640px) { #autoBtn { position: absolute; right: 10px; top: -48px; } #autoNote { bottom: calc(176px + env(safe-area-inset-bottom)); } }
+  /* a phone held sideways has very little height: a smaller spin button and bar leave more room for the reels */
+  @media (max-height: 430px) and (min-aspect-ratio: 1/1) { #bar { min-height: 52px; margin-top: 8px; padding: 4px 10px; } #spin { width: 72px; height: 72px; border-width: 4px; bottom: calc(4px + env(safe-area-inset-bottom)); } #spin svg { width: 40px; height: 40px; }
+    .round { width: 38px; height: 38px; } #top { transform: scale(.85); transform-origin: top center; } }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   @media (min-width: 760px) { #spin { width: 104px; height: 104px; font-size: 20px; } .box b { font-size: 22px; } }
   @media (max-width: 560px) { #frenzy { top: calc(84px + env(safe-area-inset-top)); } }

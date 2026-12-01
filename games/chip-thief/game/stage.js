@@ -455,11 +455,16 @@ export async function createStage(canvas, { label, filler, onProgress = () => {}
     // far enough back that the whole kiosk fits across, and that everything from the gull's head down to
     // the bottom of the reel frame fits above the bottom bar
     const top = GULL_TOP + 0.3, low = BOTTOM - 0.42, free = 1 - insetBottom / h;
-    const dNeed = Math.max((top - low) / (2 * tanF * free), (info.kioskHalfWidth + 0.2) / (tanF * camera.aspect));
-    const d = Math.max(dCover, dNeed), boxed = d > dCover * 1.01;
+    // across: the whole kiosk on a wide screen; on a phone held upright only the reel frame, so the reels are as large as the screen allows
+    const across = sceneLayout === 'tall' ? info.frameHalfWidth + 0.12 : info.kioskHalfWidth + 0.2;
+    const dNeed = Math.max((top - low) / (2 * tanF * free), across / (tanF * camera.aspect));
+    // sit exactly as close as that allows: the kiosk is as large as it can be, and scenery beyond it is cropped.
+    // Past dCover the picture no longer fills the view and its edges are feathered into the blurred copy.
+    const d = dNeed, boxed = d > dCover * 1.01;
     // aim so that span sits centred in the space above the bar, without looking past the picture's top or bottom
     const slack = Math.max(0, PLANE.h / 2 - d * tanF);
-    const y = clamp((top + low) / 2 - (insetBottom / 2 / h) * 2 * d * tanF, PLANE.y - slack, PLANE.y + slack);
+    let y = (top + low) / 2 - (insetBottom / 2 / h) * 2 * d * tanF;
+    if (slack > 0) y = clamp(y, PLANE.y - slack, PLANE.y + slack);      // (a picture shorter than the view keeps the kiosk centred above the bar instead)
     camBase.set(PLANE.x, y, d + SCENE_Z);
     sceneU.feather.value = boxed ? 1 : 0;
     const fh = 2 * (d + 3) * tanF * 1.3, fw = Math.max(fh * info.aspect, fh * camera.aspect * 1.05);
