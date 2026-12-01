@@ -10,7 +10,7 @@ import { QualityGovernor, FrameStats, detectDevice, pickTier } from 'studio/core
 import { createStage as createRenderStage, loadGLB } from 'studio/render/stage.js';
 import { ParticleSystem, SPRITES, presets } from 'studio/vfx/particles.js';
 import { Shake } from 'studio/vfx/effects.js';
-import { sfx, panAt } from './sound.js?v=20261201160816';
+import { sfx, panAt } from './sound.js?v=20261201163558';
 
 export { ease };
 const CELL_H = 1.5, TOP = CELL_H * 1.5, BOTTOM = -TOP, SYM = 1.7;

@@ -1,8 +1,8 @@
 // Chip Thief - game flow and HUD.
-import { Game, CFG } from './engine.js?v=20261201160816';
-import { createStage, ease } from './stage.js?v=20261201160816';
-import { sfx, panAt, isMuted, setMuted } from './sound.js?v=20261201160816';
-import { currentMarket } from './market.js?v=20261201160816';
+import { Game, CFG } from './engine.js?v=20261201163558';
+import { createStage, ease } from './stage.js?v=20261201163558';
+import { sfx, panAt, isMuted, setMuted } from './sound.js?v=20261201163558';
+import { currentMarket, chooseDemoMarket, DEMO_BUILD } from './market.js?v=20261201163558';
 
 const $ = id => document.getElementById(id);
 const game = new Game();
@@ -230,12 +230,19 @@ function helpHtml() {
   ${MARKET.autoplay ? `<h3>Autoplay</h3>
   <ul><li>You choose the number of spins and a loss limit before autoplay starts. A single-win limit is optional.</li>
   <li>Autoplay stops when the spins run out, when a limit is reached, after Feeding Frenzy has been played, on the jackpot, or when you press Stop. It never changes your chances.</li></ul>` : ''}
+  ${DEMO_BUILD ? `<h3>Demo version</h3>
+  <p>This demo can run with UK rules or as an example of another market. Switching restarts the game.</p>
+  <div class="marketPick">
+    <button type="button" data-market="UK" aria-pressed="${MARKET.key === 'UK'}">UK rules<small>No auto-spin · stakes to £5</small></button>
+    <button type="button" data-market="INTL" aria-pressed="${MARKET.key === 'INTL'}">International example<small>Auto-spin · stakes to £500</small></button>
+  </div>` : ''}
   <h3>About this game</h3>
   <ul><li>Modelled return to player: about 96.0%. Maximum win: ${CFG.maxWin.toLocaleString('en-GB')}× stake.</li>
   <li>This is a design prototype with demo credits. No real money is staked or paid.</li></ul>`;
 }
 $('helpBtn').addEventListener('click', () => { if (busy || auto) return; sfx('click'); $('helpBody').innerHTML = helpHtml(); $('help').classList.add('on'); });
 $('helpClose').addEventListener('click', () => $('help').classList.remove('on'));
+$('helpBody').addEventListener('click', e => { const b = e.target.closest('[data-market]'); if (b && b.dataset.market !== MARKET.key) chooseDemoMarket(b.dataset.market); });
 
 function soundLabel() { const b = $('soundBtn'); b.classList.toggle('muted', isMuted()); b.setAttribute('aria-label', isMuted() ? 'Sound off' : 'Sound on'); b.setAttribute('aria-pressed', String(!isMuted())); }
 $('soundBtn').addEventListener('click', () => { setMuted(!isMuted()); soundLabel(); sfx('click'); });
@@ -329,7 +336,7 @@ window.__bench = {
   },
   enter,
   spin: () => { enter(); return spin(); },
-  market: MARKET.key,
+  market: MARKET.key, chooseDemoMarket,
   auto: { start: (n, lossX, winX = 0) => { runAuto(n, lossX * game.bet, winX * game.bet); }, left: () => (auto ? auto.left : 0), running: () => !!auto, stop: () => stopAuto('stopped') },
   busy: () => busy,
   fastForward: (s, step) => { enter(); return stage.fastForward(s, step); },      // tests skip the cover

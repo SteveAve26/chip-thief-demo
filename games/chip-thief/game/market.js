@@ -17,12 +17,25 @@ export const MARKETS = {
   },
 };
 
-// The market is fixed by the operator's deployment. This demo build also accepts ?market=INTL so the autoplay
-// design can be reviewed; a production build must take the market from the operator's configuration instead
-// and ignore the address bar.
-const DEMO_BUILD = true;
+// The market is fixed by the operator's deployment. This demo build lets a tester choose instead: with ?market=INTL
+// in the address, or with the "Demo version" switch in the rules panel, which remembers the choice on that device.
+// A production build must take the market from the operator's configuration and offer neither.
+export const DEMO_BUILD = true;
+const KEY = 'chipThiefDemoMarket';
+const stored = () => { try { return localStorage.getItem(KEY); } catch (e) { return null; } };
 export function currentMarket() {
-  const asked = DEMO_BUILD ? new URLSearchParams(location.search).get('market') : null;
+  let asked = null;
+  if (DEMO_BUILD) {
+    const fromLink = new URLSearchParams(location.search).get('market');
+    if (fromLink && MARKETS[fromLink.toUpperCase()]) { try { localStorage.setItem(KEY, fromLink.toUpperCase()); } catch (e) { /* private mode: link still works */ } }
+    asked = fromLink || stored();
+  }
   const key = asked && MARKETS[asked.toUpperCase()] ? asked.toUpperCase() : 'UK';
   return { key, ...MARKETS[key] };
+}
+// Demo only: switch market and restart the game.
+export function chooseDemoMarket(key) {
+  if (!DEMO_BUILD || !MARKETS[key]) return;
+  try { localStorage.setItem(KEY, key); } catch (e) { /* fall back to the link below */ }
+  location.replace(location.pathname + '?market=' + key);
 }

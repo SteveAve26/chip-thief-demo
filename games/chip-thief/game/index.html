@@ -82,6 +82,10 @@
   #help td:first-child, #help th:first-child { text-align: left; }
   #help ul { margin: 4px 0; padding-left: 18px; }
   #help .close { float: right; }
+  #help .marketPick { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 4px; }
+  #help .marketPick button { flex: 1 1 180px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--gold); background: rgba(0, 0, 0, .3); color: var(--cream); font-weight: 800; font-size: 15px; text-align: left; }
+  #help .marketPick button small { display: block; font-weight: 500; font-size: 12px; opacity: .85; margin-top: 2px; }
+  #help .marketPick button[aria-pressed="true"] { background: linear-gradient(#ffe29a, #d9a441); color: #2a0d14; }
 
   /* --- loading screen: the cover artwork, a progress bar, then a Play button --- */
   #loading { position: fixed; inset: 0; z-index: 40; overflow: hidden; background: #12060c; transition: opacity .6s; }
@@ -212,6 +216,6 @@
 <div id="loading"><div class="bg"></div><div class="art" role="img" aria-label="Chip Thief"></div>
   <div class="foot"><div class="track" id="loadTrack"><div id="loadBar"></div></div><button id="play" hidden>Play</button><small>Demo · no real money · 18+</small></div></div>
 
-<script type="module" src="./main.js?v=20261201160816"></script>
+<script type="module" src="./main.js?v=20261201163558"></script>
 </body>
 </html>
