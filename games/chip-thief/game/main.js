@@ -1,8 +1,8 @@
 // Chip Thief - game flow and HUD.
-import { Game, CFG } from './engine.js';
-import { createStage, ease } from './stage.js';
-import { sfx, panAt, isMuted, setMuted } from './sound.js';
-import { currentMarket } from './market.js';
+import { Game, CFG } from './engine.js?v=20261201160816';
+import { createStage, ease } from './stage.js?v=20261201160816';
+import { sfx, panAt, isMuted, setMuted } from './sound.js?v=20261201160816';
+import { currentMarket } from './market.js?v=20261201160816';
 
 const $ = id => document.getElementById(id);
 const game = new Game();
@@ -10,6 +10,7 @@ const money = p => '£' + (p / 100).toLocaleString('en-GB', { minimumFractionDig
 const label = v => { const p = v * game.bet; return p >= 100000 ? '£' + (p / 100).toLocaleString('en-GB') : money(p); };
 const LEVELS = ['Peckish', 'Bold', 'Brazen', 'Menace'];
 const MARKET = currentMarket();
+if (MARKET.key !== 'UK') $('demoPill').textContent += ' · ' + MARKET.key;      // so a tester can see which market profile is running
 game.bets = MARKET.stakes; game.betIndex = Math.max(0, MARKET.stakes.indexOf(MARKET.defaultStake)); game.balance = MARKET.demoBalance;   // stake range is a market rule
 const MIN_CYCLE = MARKET.minCycle;     // seconds between spin starts (2.5 under the UK remote technical standards)
 

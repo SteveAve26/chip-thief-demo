@@ -1,6 +1,6 @@
 // Chip Thief - game rules. Mirrors tools/sim.py exactly; strips and tables come from config.js,
 // which sim.py generates, so the browser game and the maths model cannot drift apart.
-import CFG from './config.js';
+import CFG from './config.js?v=20261201160816';
 
 export const REELS = 5, ROWS = 3;
 export { CFG };
