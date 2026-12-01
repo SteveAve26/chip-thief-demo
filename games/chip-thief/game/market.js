@@ -1,0 +1,25 @@
+// Chip Thief - what each market allows. Presentation rules only: nothing here touches outcomes or the maths.
+//
+// UK (Gambling Commission remote technical standards): no autoplay, no feature that speeds play up, at least
+// 2.5 seconds between spin starts. This is the default and what a UK build must ship with.
+//
+// INTL is an example profile for markets that allow autoplay under player-set limits (number of spins and a
+// loss limit chosen before it starts; it stops on a feature, on the jackpot, and when a limit is reached).
+// Each real market needs its own profile checked against that regulator's current rules before release.
+export const MARKETS = {
+  UK: { name: 'United Kingdom', minCycle: 2.5, autoplay: null },
+  INTL: {
+    name: 'International (example)', minCycle: 2.5,
+    autoplay: { counts: [10, 25, 50, 100], lossLimits: [5, 10, 20, 50, 100], winLimits: [0, 10, 50, 100] },   // limits in multiples of the stake; 0 = no single-win limit
+  },
+};
+
+// The market is fixed by the operator's deployment. This demo build also accepts ?market=INTL so the autoplay
+// design can be reviewed; a production build must take the market from the operator's configuration instead
+// and ignore the address bar.
+const DEMO_BUILD = true;
+export function currentMarket() {
+  const asked = DEMO_BUILD ? new URLSearchParams(location.search).get('market') : null;
+  const key = asked && MARKETS[asked.toUpperCase()] ? asked.toUpperCase() : 'UK';
+  return { key, ...MARKETS[key] };
+}
