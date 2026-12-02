@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Chip Thief V2 (development build)</title>
+<style>
+  /* Chip Thief V2 game page. State comes from state.js, sequencing from controller.js, drawing from stage.js.
+     Art is first-version rendered sprites; panels, controls and lettering are placeholders until the UI tasks. */
+  :root { --navy: #0b1630; --ivory: #f3e9d6; --gold: #d8b46a; --mini: #2e8b57; --major: #2f6fd0; --grand: #6e1423; }
+  * { box-sizing: border-box; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #101a2e; color: var(--ivory); font-family: "Segoe UI", system-ui, sans-serif; overflow: hidden; user-select: none; -webkit-user-select: none; }
+  body.night { background: #070b18; }
+  /* Day environment (AST-008): a far plate and three sprites, each its own layer so it can move on its own. Sizes are in vw so the layers keep their proportions. */
+  #env, #envN { position: fixed; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; background: url(../assets/v2/env/day_far_wide.webp) center 40% / cover no-repeat; }
+  /* Night (AST-009): the same layers in their night versions, faded in over the day scene while Feeding Frenzy is on. */
+  #envN { background-image: url(../assets/v2/env/night_far_wide.webp); opacity: 0; transition: opacity 1.2s ease-in-out; } body.night #envN { opacity: 1; }
+  @media (prefers-reduced-motion: reduce) { #envN { transition: none; } }
+  /* Environment motion (ANI-007). `.far` lies exactly over the far plate (same cover fit and anchor as the background), so
+     its children are placed in fractions of the plate; the numbers come from tools/process_env_motion_v2.py. Everything
+     moves by transform, translate or opacity, which the browser's compositor does without repainting; the one exception
+     is the gulls' wing strip, a picture about 20 px wide that changes frame four times in 0.6 s. */
+  .env .far { position: absolute; width: max(100vw, calc(100vh * 1920 / 1072)); aspect-ratio: 1920 / 1072; left: 50%; top: 40%; transform: translate(-50%, -40%); }
+  .far i { position: absolute; display: block; background: center / 100% 100% no-repeat; }      /* low specificity on purpose: the pieces below set their pictures */
+  .env .glit { left: 22%; top: 55.5%; width: 24%; height: 26.5%; background-image: url(../assets/v2/env/day_glit_wide.webp); animation: glitA 5.5s ease-in-out infinite alternate; will-change: transform, opacity; }
+  .env .glit.b { animation: glitB 7.3s ease-in-out infinite alternate; } #envN .glit { background-image: url(../assets/v2/env/night_glit_wide.webp); }
+  @keyframes glitA { from { transform: translate(-1.2%, 0); opacity: .15; } to { transform: translate(1.2%, .5%); opacity: .8; } }
+  @keyframes glitB { from { transform: translate(1.5%, .6%) scaleX(1.03); opacity: .75; } to { transform: translate(-1.5%, -.3%) scaleX(.98); opacity: .1; } }
+  #envN .light { left: 80%; top: 44.5%; width: 8.5%; height: 9%; background-image: url(../assets/v2/env/night_light_wide.webp); animation: beacon 4.2s ease-in-out infinite; }
+  @keyframes beacon { 0%, 100% { opacity: 0; } 45%, 60% { opacity: 1; } }
+  /* two distant gulls cross the sky, far apart; each is a four-frame strip */
+  .env .fargull { left: 0; top: 0; width: 100%; height: 0; background: none; animation: cross 95s linear infinite; }
+  .env .fargull b { position: absolute; display: block; width: 1.25%; aspect-ratio: 64 / 79; top: 0; background: url(../assets/v2/env/far_gull.webp) 0 0 / 400% 100% no-repeat; animation: flap .62s steps(4, jump-none) infinite, bob 6s ease-in-out infinite alternate; opacity: .85; }
+  .env .fargull.g1 { top: 30%; } .env .fargull.g2 { top: 19%; animation-duration: 140s; animation-delay: -60s; } .env .fargull.g2 b { width: .85%; animation-duration: .7s, 8s; opacity: .7; }
+  @keyframes cross { from { transform: translateX(104%); } to { transform: translateX(-6%); } }
+  @keyframes flap { from { background-position: 0 0; } to { background-position: 100% 0; } }
+  @keyframes bob { from { translate: 0 -40%; } to { translate: 0 60%; } }
+  /* the low tier keeps the environment still: the same picture as reduced motion (PERF-005) */
+  html[data-tier="low"] .env .far i, html[data-tier="low"] .env .far i b { animation: none !important; } html[data-tier="low"] .env .glit.b, html[data-tier="low"] .env .fargull { display: none !important; } html[data-tier="low"] .env .glit { opacity: .4; } html[data-tier="low"] .env .light { opacity: .7; }
+  @media (prefers-reduced-motion: reduce) { .env .far i, .env .far i b { animation: none !important; } .env .glit.b, .env .fargull { display: none !important; } .env .glit { opacity: .4; } .env .light { opacity: .7; } }
+  /* Loading (PERF-003): the night scene belongs to the feature, so none of it is fetched until the base game can be
+     played; the page then adds `late` to the body and gives the night pictures their addresses. */
+  body:not(.late) #envN, body:not(.late) #envN .far i { background-image: none !important; } #envN img:not([src]) { visibility: hidden; }
+  .env img { position: absolute; display: block; }
+  .env .deck { left: 0; width: 100vw; bottom: -17vw; } .env .kiosk { left: 0; width: 20vw; bottom: 1.5vw; } .env .lamp { right: 2vw; width: 11vw; bottom: 2.5vw; }
+  #env::after { content: ""; position: absolute; inset: 0; background: rgba(8, 16, 34, .34); } #envN::after { content: ""; position: absolute; inset: 0; background: rgba(4, 8, 20, .18); }      /* keeps the environment darker than the reels */
+  @media (max-aspect-ratio: 5/4) {
+    #env { background-image: url(../assets/v2/env/day_far_tall.webp); background-position: center; } #envN { background-image: url(../assets/v2/env/night_far_tall.webp); background-position: center; }
+    .env .far { width: max(100vw, calc(100vh * 1072 / 1920)); aspect-ratio: 1072 / 1920; top: 50%; transform: translate(-50%, -50%); }
+    .env .glit { left: 8%; top: 54%; width: 56%; height: 28%; background-image: url(../assets/v2/env/day_glit_tall.webp); } #envN .glit { background-image: url(../assets/v2/env/night_glit_tall.webp); }
+    #envN .light { left: 80%; top: 47%; width: 17.5%; height: 7%; background-image: url(../assets/v2/env/night_light_tall.webp); }
+    .env .fargull b { width: 3.2%; } .env .fargull.g2 b { width: 2.2%; } .env .fargull.g1 { top: 34%; } .env .fargull.g2 { top: 24%; }
+    .env .deck { left: -30vw; width: 160vw; bottom: -17vh; } .env .kiosk { width: 40vw; bottom: 7vh; } .env .lamp { right: 2vw; width: 20vw; bottom: 7vh; }
+  }
+  #app { position: relative; z-index: 1; }
+  /* phone and narrow screens: containers in a row above the reels. Wide screens: containers stacked beside a tall reel block. */
+  #app { height: 100%; display: grid; grid-template-rows: auto auto 1fr auto; grid-template-areas: "tag" "top" "stage" "foot"; gap: 6px; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); max-width: 1500px; margin: 0 auto; }
+  #tag { grid-area: tag; } #top { grid-area: top; } #stage { grid-area: stage; } #foot { grid-area: foot; } #info { grid-area: info; display: none; }
+  @media (min-aspect-ratio: 5/4) {
+    #app { grid-template-rows: auto 1fr auto; grid-template-columns: minmax(210px, 24%) 1fr minmax(210px, 24%); grid-template-areas: "tag tag tag" "top stage info" "foot foot foot"; }
+    #top { flex-direction: column; justify-content: center; gap: 10px; } #top .box { flex: 0 1 auto; padding: 6px 6px 8px; } #top .box img { height: clamp(90px, 19vh, 176px); } #top .box .n { font-size: 17px; }
+    #info { display: flex; flex-direction: column; justify-content: center; gap: 10px; font-size: 13px; line-height: 1.45; } #log { position: static; max-width: none; max-height: 190px; text-align: left; }
+    #round { left: 50%; transform: translateX(-50%); top: 2px; }
+  }
+  /* a phone held sideways: very little height, so containers go in a narrow column, no side panel, a slim bar */
+  @media (min-aspect-ratio: 5/4) and (max-height: 500px) {
+    #app { grid-template-columns: 132px 1fr; grid-template-areas: "top stage" "foot foot"; grid-template-rows: 1fr auto; gap: 4px; padding: 4px 8px; }
+    #tag, #info, #tools { display: none !important; } #top { gap: 4px; } #top .box { padding: 1px 4px 3px; } #top .box img { height: 17vh; } #top .box .n { font-size: 11px; } .box small { display: none; }
+    #app #bar { padding: 2px 12px; border-radius: 22px; } #app #bar b { font-size: 13px; display: inline; margin: 0 6px; } #app #bar div { font-size: 10px; } #app #spin { width: 42px; height: 42px; font-size: 11px; }
+    #app .gull { width: 46px; height: 46px; }
+  }
+  #info h3 { margin: 0 0 4px; font-size: 13px; letter-spacing: 1px; color: var(--gold); text-transform: uppercase; } #info ul { margin: 0; padding-left: 16px; } #info .panel { background: rgba(9, 16, 34, .78); border-radius: 12px; padding: 10px 12px; }
+  #tag { font-size: 11px; letter-spacing: .5px; text-align: center; background: #5a3d00; border: 1px dashed var(--gold); border-radius: 8px; padding: 3px 8px; }
+  #top { display: flex; gap: 6px; align-items: stretch; }
+  .box { flex: 1; border-radius: 12px; border: 2px solid transparent; padding: 2px 6px 5px; background: rgba(9, 16, 34, .78); position: relative; min-width: 0; text-align: center; transition: transform .15s, box-shadow .2s; }
+  .box img { display: block; height: clamp(54px, 9.5vh, 96px); max-width: 100%; object-fit: contain; margin: 2px auto 0; pointer-events: none; }
+  .box b { display: none; } .box small { font-size: 10px; opacity: .8; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .box .n { font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; } .box .pips { display: flex; gap: 3px; margin-top: 3px; }
+  .box .pips i { flex: 1; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .14); } .box .pips i.on { background: currentColor; }
+  .box.bump img { transform: scale(1.06); transition: transform .15s; } .box.open { box-shadow: 0 0 0 3px var(--gold), 0 0 22px currentColor; } .box.active::after { content: "ON"; position: absolute; right: 7px; top: 5px; font-size: 10px; font-weight: 800; background: var(--gold); color: #000; border-radius: 6px; padding: 1px 5px; }
+  #MINI { color: #5fd08f; border-color: var(--mini); } #MAJOR { color: #7fb0ff; border-color: var(--major); } #GRAND { color: #f0b6c0; border-color: #b13a52; }
+  #stage { position: relative; min-height: 0; }
+  #perch { position: absolute; left: 0; right: 0; top: 0; height: 62px; }
+  #reels { position: absolute; left: 50%; bottom: 0; background: var(--navy); overflow: hidden; }
+  #frame { position: absolute; pointer-events: none; z-index: 3; max-width: none; }      /* the rendered reel frame (AST-010), placed from its layout file so its opening sits exactly on the reels */
+  .tile { position: absolute; display: grid; place-items: center; transition: transform .28s cubic-bezier(.3, 0, .4, 1.25), opacity .2s; will-change: transform; }
+  .tile span { width: 88%; height: 88%; border-radius: 14%; display: grid; place-items: center; font-weight: 800; font-size: clamp(8px, 22%, 13px); text-align: center; line-height: 1.05; background-size: contain; background-position: center; background-repeat: no-repeat; position: relative; }
+  .tile.txt span { background-color: var(--c); color: #111; border: 2px solid rgba(255, 255, 255, .5); }
+  .tile.win span { box-shadow: 0 0 0 3px #ffe08a, 0 0 16px #ffe08a; } .tile.gone { opacity: 0; transform: scale(.3) !important; } .tile.out { transition: transform .3s cubic-bezier(.5, 0, .9, .5); }
+  .tile em { position: absolute; bottom: -2px; left: 50%; transform: translateX(-50%); font-style: normal; font-size: 10px; font-weight: 800; background: #0b1630; color: #fff; border: 1px solid var(--gold); border-radius: 8px; padding: 0 5px; white-space: nowrap; }
+  .gull { position: absolute; width: 62px; height: 62px; background: center / contain no-repeat; transition: left .32s ease-in-out, top .32s ease-in-out; z-index: 5; pointer-events: none; }
+  #app.g2d .gull { background-image: url(../assets/v2/gull/384/perched.webp); translate: 0 -7%; scale: 1.04; transform-origin: 50% 100%; }      /* the still pictures: shown until the real-time gull has loaded, and where it cannot run. Rendered to match it (gull3_rig.py -- still) */
+  #app.g2d .gull.air { translate: none; scale: none; }
+  #app.g2d .gull.air { background-image: url(../assets/v2/gull/384/flying.webp); }
+  .gull.air { width: 96px; height: 96px; margin: -17px; }
+  .gull.carry::after { content: ""; position: absolute; left: 22px; top: 46px; width: 26px; height: 26px; background: var(--item) center / contain no-repeat; }
+  #note { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); background: rgba(8, 12, 26, .93); border: 2px solid var(--gold); border-radius: 14px; padding: 12px 18px; text-align: center; max-width: 92%; display: none; z-index: 9; }
+  .feat[data-t="MINI"] { color: #4fe093; } .feat[data-t="MAJOR"] { color: #7fb2ff; } .feat[data-t="GRAND"] { color: #ff8298; }      /* the features' own colours, as on the containers' markers */
+  #note .feats { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; } #note .feats:empty { display: none; }
+  #note .feat { display: inline-flex; flex-direction: column; align-items: center; font-size: 13px; letter-spacing: .3px; } #note .feat img { height: 54px; object-fit: cover; object-position: 100% 0; filter: drop-shadow(0 4px 4px rgba(0, 0, 0, .5)); }
+  #note[data-celebrate="1"] h2 { text-shadow: 0 0 14px rgba(255, 215, 120, .75); }
+  #fOn .feat { font-weight: 700; }
+  #note { width: max-content; max-width: min(92%, 430px); box-sizing: border-box; }      /* as wide as its text needs: centred with left 50%, it would otherwise shrink to half the stage */
+  #note.on { display: block; } #note h2 { margin: 0 0 4px; font-size: 20px; color: var(--gold); } #note p { margin: 2px 0; font-size: 13px; }
+  #round { position: absolute; left: 6px; top: 46px; font-size: 12px; background: rgba(0, 0, 0, .55); border-radius: 8px; padding: 3px 8px; display: none; z-index: 6; } body.night #round { display: block; }
+  #bar { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center; background: #1a0f14; border: 2px solid var(--gold); border-radius: 30px; padding: 6px 14px; }
+  #bar div { font-size: 12px; } #bar b { display: block; font-size: 16px; font-variant-numeric: tabular-nums; } #bar .r { text-align: right; }
+  #spin { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--gold); background: #a11a2a; color: #fff; font-weight: 800; font-size: 14px; }
+  #spin:disabled { opacity: .45; }
+  #tools { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; font-size: 11px; }
+  #tools button, #tools select { font: inherit; background: #23314f; color: var(--ivory); border: 1px solid #55648a; border-radius: 8px; padding: 4px 8px; }
+  #log { font: 11px/1.35 ui-monospace, Consolas, monospace; overflow: hidden; opacity: .85; white-space: pre-wrap; }
+  @media (max-width: 899px) { .box small { display: none; } }
+  /* ---- Mandatory player information and feature indicators (UI-005). Everything here sits on a solid panel, outside
+     the reel area and the scene, and is on screen in every state: balance, stake, win, net position, session time; in a
+     round, free spins left, the features that are on and the cash multiplier; and always which reels the gulls cover. */
+  #app { grid-template-rows: auto auto auto 1fr auto; grid-template-areas: "tag" "top" "feature" "stage" "foot"; }
+  #feature { grid-area: feature; position: relative; z-index: 7; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 12px; min-height: 26px; padding: 4px 10px; border-radius: 10px;
+    background: #0b1630; border: 1px solid rgba(216, 180, 106, .55); font-size: 13px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  #feature span:empty { display: none; } #fMode { font-weight: 800; letter-spacing: 1px; color: var(--gold); } #fSpins, #fMult { font-weight: 800; }
+  #feature[data-mode="round"] { background: #1c1338; border-color: var(--gold); }
+  #reels .mark { position: absolute; top: 0; height: 5px; background: var(--gold); border-radius: 0 0 4px 4px; z-index: 2; pointer-events: none; }      /* a covered reel is also marked on the reel itself */
+  #bar, #bar2 { background: #1a0f14; border: 2px solid var(--gold); font-variant-numeric: tabular-nums; }
+  #bar .lab, #bar2 .lab { display: block; font-size: 11px; letter-spacing: .6px; opacity: .85; } #bar b, #bar2 b { display: block; font-size: 17px; }
+  #bar2 { display: grid; grid-template-columns: auto 1fr 1fr; gap: 10px; align-items: center; margin-top: 5px; border-radius: 16px; padding: 4px 12px; border-width: 1px; }
+  #bar2 b { font-size: 15px; } #bar2 .r { text-align: right; }
+  #bar2 .stake { display: flex; align-items: center; gap: 8px; } #bar2 .stake > span { min-width: 58px; text-align: center; }
+  #stakeDown, #stakeUp { width: 44px; height: 44px; border-radius: 50%; border: 2px solid var(--gold); background: #23314f; color: var(--ivory); font-size: 22px; font-weight: 800; line-height: 1; }
+  #stakeDown:disabled, #stakeUp:disabled { opacity: .4; }
+  #tools { min-height: 18px; align-items: center; } #msg { font-size: 13px; }
+  @media (min-aspect-ratio: 5/4) {
+    #app { grid-template-rows: auto auto 1fr auto; grid-template-areas: "tag tag tag" "top feature info" "top stage info" "foot foot foot"; }
+    #feature { font-size: 14px; }
+    #foot { display: grid; grid-template-columns: 1.5fr 1fr; gap: 8px; align-items: stretch; } #bar2 { margin-top: 0; border-radius: 30px; } #tools { grid-column: 1 / -1; }
+  }
+  @media (min-aspect-ratio: 5/4) and (max-height: 500px) {
+    #app { grid-template-columns: 132px 1fr; grid-template-rows: auto 1fr auto; grid-template-areas: "top feature" "top stage" "foot foot"; }
+    #app #feature { min-height: 20px; padding: 1px 8px; font-size: 12px; } #app #bar2 { padding: 1px 10px; } #app #bar2 b { font-size: 13px; display: inline; margin-left: 5px; } #app #bar2 .lab { display: inline; }
+    #app #stakeDown, #app #stakeUp { width: 34px; height: 34px; font-size: 18px; } #app #tools { display: flex !important; min-height: 0; } #app #msg:empty { display: none; }
+  }
+  @media (max-aspect-ratio: 5/4) { #tag { font-size: 10px; padding: 2px 6px; } #tag .long { display: none; } }
+  /* ---- Small screens: the chrome gives its height back to the reels (K-025). The gull's size follows the symbol size. */
+  #app .gull { width: var(--gull, 62px); height: var(--gull, 62px); }
+  #app .gull.air { width: calc(var(--gull, 62px) * 1.55); height: calc(var(--gull, 62px) * 1.55); margin: calc(var(--gull, 62px) * -.275); }
+  #app .gull.carry::after { left: 35%; top: 74%; width: 42%; height: 42%; }
+  .box.bump img { transform: scale(1.04); }
+  #tools:not(:has(#autoBtn)):has(#msg:empty):has(#retry[hidden]) { display: none !important; }      /* the message row takes no room when it has nothing in it */
+  @media (max-aspect-ratio: 5/4) and (max-height: 720px) {
+    #app { gap: 4px; padding-top: 4px; } #tag { font-size: 9px; padding: 1px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #top .box { padding: 1px 3px 3px; } #top .box img { height: 40px; } #top .box .n { font-size: 11px; }
+    #feature { min-height: 22px; padding: 2px 8px; font-size: 12px; }
+    #bar { padding: 3px 12px; } #spin { width: 52px; height: 52px; } #bar b { font-size: 15px; }
+    #bar2 { margin-top: 3px; padding: 1px 8px; gap: 6px; } #bar2 b { font-size: 13px; }
+  }
+  @media (min-aspect-ratio: 5/4) and (max-height: 500px) {
+    #app #foot { grid-template-columns: 1.15fr 1fr; gap: 6px; } #app #top { justify-content: flex-start; } #app #top .box img { height: 14.5vh; }
+    #app #bar { padding: 2px 12px; border-radius: 26px; } #app #bar b { font-size: 14px; display: inline; margin: 0 0 0 6px; } #app #bar .lab { display: inline; }
+    #app #spin { width: 44px; height: 44px; font-size: 11px; }
+    #app #bar2 { border-radius: 26px; padding: 2px 8px; gap: 6px; } #app #bar2 b { font-size: 13px; display: block; margin: 0; } #app #bar2 .lab { display: block; font-size: 11px; }
+    #app #stakeDown, #app #stakeUp { width: 44px; height: 44px; font-size: 20px; } #app #bar2 .stake { gap: 4px; } #app #bar2 .stake > span { min-width: 46px; }
+  }
+  /* Figures never break across lines; messages always sit on their own solid panel, never straight on the scene. */
+  #bar b, #bar2 b, #feature span { white-space: nowrap; } #msg:not(:empty) { background: #0b1630; border: 1px solid rgba(216, 180, 106, .55); border-radius: 8px; padding: 3px 9px; }
+  /* Wide screens: the container column must fit beside the reels even when a message line is showing. */
+  @media (min-aspect-ratio: 5/4) and (min-height: 501px) { #top .box img { height: clamp(80px, calc((100vh - 372px) / 3), 176px); } }
+  /* ---- Phone portrait (UI-002): the reel frame runs edge to edge, because width is what limits symbol size here. */
+  @media (max-aspect-ratio: 5/4) and (max-width: 500px) {
+    #app { padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); padding-top: max(4px, env(safe-area-inset-top)); }
+    #stage { margin: 0 -8px; }
+  }
+  @media (max-aspect-ratio: 5/4) and (max-height: 720px) { #top .box img { height: 34px; } }
+  /* ---- Phone landscape (UI-003): its own composition. Height is what limits symbol size, so nothing sits under the
+     reels: containers in a column on the left, the reels at full height, every control and figure in a column on the right. */
+  @media (min-aspect-ratio: 5/4) and (max-height: 500px) {
+    #app { grid-template-columns: 124px 1fr 150px; grid-template-rows: auto 1fr; grid-template-areas: "top feature foot" "top stage foot"; gap: 4px 6px;
+      padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+    #app #top { justify-content: center; gap: 4px; } #app #top .box { padding: 2px 4px 3px; } #app #top .box img { height: 19vh; } #app #top .box .n { font-size: 11px; }
+    #app #foot { display: flex; flex-direction: column; justify-content: center; gap: 4px; min-height: 0; }
+    #app #bar { display: flex; flex-direction: column; align-items: stretch; gap: 3px; padding: 6px 8px; border-radius: 16px; text-align: center; }
+    #app #bar > div { text-align: center; order: 2; } #app #bar .r { order: 1; } #app #bar .lab { display: block; } #app #bar b { display: block; margin: 0; font-size: 16px; }
+    #app #spin { order: 3; align-self: center; width: 56px; height: 56px; font-size: 13px; }
+    #app #bar2 { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 5px 6px; border-radius: 16px; text-align: center; }
+    #app #bar2 .r { text-align: center; } #app #bar2 .stake { justify-content: center; gap: 4px; } #app #bar2 .stake > span { min-width: 44px; }
+    #app #bar2 .lab { display: inline; font-size: 11px; } #app #bar2 b { display: inline; margin: 0 0 0 5px; font-size: 13px; }
+    #app #bar2 .stake .lab, #app #bar2 .stake b { display: block; margin: 0; }
+    #app #stakeDown, #app #stakeUp { width: 44px; height: 44px; font-size: 20px; flex: none; }
+    #app #tools { display: flex !important; flex-direction: column; min-height: 0; margin: 0 !important; } #app #msg { font-size: 11px; line-height: 1.25; text-align: center; }
+    #app #feature { min-height: 20px; padding: 1px 8px; font-size: 12px; }
+  }
+  /* ---- Short phones (portrait, under 720 px high): one combined control bar. Session time and net position move to
+     a slim line at the top of the screen; the stake buttons join balance, spin and win in a single bar. The page moves
+     those elements when the screen is short (see `arrange` in the script); every item keeps its label and its place in tests. */
+  #status { grid-area: status; display: none; }
+  body[data-compact] #app { grid-template-rows: auto auto auto auto 1fr auto; grid-template-areas: "tag" "status" "top" "feature" "stage" "foot"; }
+  body[data-compact] #status { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; background: #1a0f14; border: 1px solid var(--gold); border-radius: 10px; padding: 1px 10px; font-variant-numeric: tabular-nums; }
+  body[data-compact] #status .lab { display: inline; font-size: 11px; letter-spacing: .4px; opacity: .85; } body[data-compact] #status b { font-size: 13px; margin-left: 5px; white-space: nowrap; }
+  body[data-compact] #bar2 { display: none; }
+  body[data-compact] #bar { grid-template-columns: 1fr auto auto; grid-template-rows: auto auto; gap: 0 8px; padding: 3px 8px 3px 16px; align-items: center; }
+  body[data-compact] #bar > .r { grid-area: 1 / 1; text-align: left; align-self: end; } body[data-compact] #bar > div:first-child { grid-area: 2 / 1; align-self: start; }
+  body[data-compact] #bar .lab { display: block; font-size: 11px; line-height: 12px; } body[data-compact] #bar b { display: block; font-size: 14px; line-height: 15px; }
+  body[data-compact] #spin { grid-area: 1 / 2 / 3 / 3; }
+  body[data-compact] #bar .stake { grid-area: 1 / 3 / 3 / 4; display: flex; align-items: center; gap: 4px; } body[data-compact] #bar .stake > span { min-width: 44px; text-align: center; }
+  /* ---- Rules and paytable (UI-004): one tap from every state. The button is small to look at; its touch area is 44 px. */
+  #feature, #app #feature { padding-right: 44px; padding-left: 44px; }      /* text stays clear of the rules button's touch area; the left side matches so the words stay centred */
+  #rulesBtn { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--gold); background: #23314f; color: var(--ivory); font: 800 14px/1 Georgia, serif; padding: 0; }
+  #rulesBtn::before { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+  #rules, #settings { width: min(680px, 96vw); max-height: 92vh; padding: 0; border: 2px solid var(--gold); border-radius: 14px; background: #0b1630; color: var(--ivory); } #settings { width: min(420px, 96vw); }
+  #rules::backdrop, #settings::backdrop { background: rgba(3, 6, 14, .72); }
+  #rules header, #settings header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 8px 16px; background: #1a0f14; border-bottom: 1px solid var(--gold); }
+  #rules header h2, #settings header h2 { margin: 0; font-size: 18px; color: var(--gold); } #rules header .logo { height: 30px; margin-right: 4px; } #rules header h2 { flex: 1; } #rulesClose, #setClose { min-width: 44px; height: 44px; border-radius: 10px; border: 1.5px solid var(--gold); background: #23314f; color: var(--ivory); font: 700 14px/1 inherit; padding: 0 14px; }
+  #rulesBody { padding: 4px 16px 18px; font-size: 14px; line-height: 1.5; user-select: text; -webkit-user-select: text; }
+  #rulesBody h3 { margin: 16px 0 4px; font-size: 14px; letter-spacing: .8px; text-transform: uppercase; color: var(--gold); } #rulesBody ul { margin: 0; padding-left: 18px; } #rulesBody p { margin: 4px 0; } #rulesBody .small { opacity: .75; font-size: 12px; }
+  #rulesBody table { border-collapse: collapse; width: 100%; margin-top: 6px; font-variant-numeric: tabular-nums; } #rulesBody th, #rulesBody td { border-bottom: 1px solid rgba(243, 233, 214, .16); padding: 3px 6px; text-align: right; }
+  #rulesBody th[scope="row"], #rulesBody thead th:first-child { text-align: left; } #rulesBody th[scope="row"] { display: flex; align-items: center; gap: 8px; font-weight: 600; } #rulesBody .cash td { text-align: left; }
+  #reels { contain: layout paint style; } .tile { contain: layout size style; }      /* PERF-006: a tile's changes cannot touch the rest of the page */
+  .tile em { z-index: 3; font-size: clamp(10px, 22%, 13px); }
+  /* ---- Auto-spin (only built in markets whose profile allows it; Great Britain's does not) and the demo market switch. */
+  #autoBtn { min-width: 64px; height: 44px; border-radius: 22px; border: 2px solid var(--gold); background: #23314f; color: var(--ivory); font: 800 13px/1 inherit; padding: 0 12px; }
+  #autoBtn[data-on] { background: #a11a2a; }
+  #autoBox { border: 2px solid var(--gold); border-radius: 14px; background: #0b1630; color: var(--ivory); padding: 14px 16px; width: min(340px, 94vw); }
+  #autoBox::backdrop { background: rgba(3, 6, 14, .72); } #autoBox h2 { margin: 0 0 8px; font-size: 17px; color: var(--gold); } #autoBox p { margin: 6px 0; font-size: 13px; line-height: 1.4; }
+  #autoBox label { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 8px 0; font-size: 14px; } #autoBox select { font: inherit; min-height: 44px; min-width: 120px; background: #23314f; color: var(--ivory); border: 1px solid var(--gold); border-radius: 8px; padding: 0 8px; }
+  #autoBox .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; } #autoBox button { min-height: 44px; min-width: 88px; border-radius: 10px; border: 1.5px solid var(--gold); background: #23314f; color: var(--ivory); font: 700 14px/1 inherit; } #autoStart { background: #a11a2a !important; }
+  #demoMarket { margin-top: 16px; padding-top: 10px; border-top: 1px dashed rgba(216, 180, 106, .6); font-size: 13px; } #demoMarket button { min-height: 44px; margin: 6px 8px 0 0; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--gold); background: #23314f; color: var(--ivory); font: 700 13px/1 inherit; } #demoMarket button[aria-pressed="true"] { background: #5a3d00; }
+  /* ---- Interface art (AST-011): rendered plates, bars and buttons in the materials of the reel frame, and the display
+     typeface. No plain boxes: panels are a navy enamel plate with a gold rim, control bars are walnut with a gold rim, both
+     stretched as nine-slice borders drawn inside the element (so sizes and layouts do not change). Containers stand free
+     with a name plate under each. Lettering: Abril Fatface (SIL OFL 1.1, assets/v2/fonts/OFL.txt). */
+  @font-face { font-family: "Abril Fatface"; src: url(../assets/v2/fonts/AbrilFatface-Regular.ttf) format("truetype"); font-display: swap; }
+  #note h2, #rules header h2, #rulesBody h3, #fMode, #info h3, #autoBox h2 { font-family: "Abril Fatface", Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: .6px; }
+  #app #feature, #app #note, #app #info .panel, #app #msg:not(:empty), #rules, #autoBox { background: none !important; border-width: 0 !important; border-style: solid !important; border-color: transparent !important; border-radius: 0; border-image: url(../assets/v2/ui/PLATE.webp) 54 fill / 13px / 3px stretch; }
+  #app #bar, #app #bar2, #app #status { background: none !important; border-width: 0 !important; border-style: solid !important; border-color: transparent !important; border-radius: 0; border-image: url(../assets/v2/ui/BAR.webp) 54 fill / 13px / 3px stretch; }
+  #rules, #autoBox { border-image-width: 20px; border-image-outset: 6px; overflow: visible; } #rules header { background: none; border-bottom: 1px solid rgba(216, 180, 106, .5); } #rules::backdrop, #autoBox::backdrop { background: rgba(3, 6, 14, .78); }
+  #rules, #settings { display: none; flex-direction: column; } #rules[open], #settings[open] { display: flex; } #rulesBody { overflow-y: auto; min-height: 0; }
+  #app .box, #app .box.open { background: none !important; border: 0 !important; box-shadow: none !important; }
+  #app .box img { object-fit: cover; object-position: 0 0; aspect-ratio: 4 / 3; }      /* one state of the nine in the sheet; stage.js sets the real shape and slides it */
+  #app .box img { filter: drop-shadow(0 7px 6px rgba(0, 0, 0, .5)); } #app .box.active img { filter: drop-shadow(0 0 9px rgba(255, 224, 138, .95)) drop-shadow(0 7px 6px rgba(0, 0, 0, .5)); }
+  #app .box .n { display: inline-block; margin-top: 3px; padding: 3px 11px 4px; border: 0 solid transparent; border-image: url(../assets/v2/ui/PLATE.webp) 54 fill / 9px / 2px stretch; white-space: nowrap; }
+  @media (max-width: 440px) { #app .box .n { font-size: 12px; padding: 3px 7px 4px; } } @media (max-width: 340px) { #app .box .n { font-size: 11px; padding: 2px 5px 3px; } }      /* three name plates must fit side by side on a phone */
+  #app .box small { display: none; } #app .box.active::after { right: 4px; top: 2px; }
+  #app #spin { background: url(../assets/v2/ui/SPIN.webp) center / contain no-repeat; border: 0; border-radius: 50%; color: transparent; text-shadow: none; }
+  #app #spin:disabled { opacity: 1; filter: grayscale(.6) brightness(.68); } #app #spin:not(:disabled):active { transform: scale(.95); }
+  #app #stakeDown, #app #stakeUp { border: 0; border-radius: 50%; color: transparent; background: url(../assets/v2/ui/MINUS.webp) center / contain no-repeat; } #app #stakeUp { background-image: url(../assets/v2/ui/PLUS.webp); }
+  #app #stakeDown:disabled, #app #stakeUp:disabled { opacity: 1; filter: grayscale(.6) brightness(.66); }
+  #app #rulesBtn { width: 26px; height: 26px; border: 0; color: transparent; background: url(../assets/v2/ui/INFO.webp) center / contain no-repeat; }
+  #spin:focus-visible, #stakeDown:focus-visible, #stakeUp:focus-visible, #rulesBtn:focus-visible, #rulesClose:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  /* The real-time gulls are drawn on one transparent layer over the game; the feature strip and panels stay above it. */
+  /* Layering rule (QA-003, QA-006): everything a player reads is drawn above the gull layer (z-index 5), so a gull passes
+     behind the money bars, the session bar, the count lines, the feature strip, the banner and the panels and can never
+     cover one. The container must not become a stacking context for this to hold, which is why the bump scales its
+     picture and not the box. */
+  #status, #tag, #foot { position: relative; z-index: 6; } #app .box .n { position: relative; z-index: 6; }
+  /* Settings and sound (UI-001): the gear at the left end of the feature strip mirrors the rules button at the right. */
+  #setBtn { position: absolute; left: 5px; top: 50%; transform: translateY(-50%); width: 26px; height: 26px; border: 0; padding: 0; border-radius: 50%; background: url(../assets/v2/ui/GEAR.webp) center / contain no-repeat; }
+  #setBtn::before { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
+  @media (max-height: 500px) { #setBtn::before, #rulesBtn::before { height: 68px; } }      /* landscape phones: the strip is at the top edge, so the touch area reaches further down to keep 44 px on the screen */
+  #setBtn:focus-visible, #setClose:focus-visible, #soundBtn:focus-visible, #tierSet input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  #setBody { padding: 12px 16px 16px; display: grid; gap: 14px; font-size: 14px; } #setBody .row { display: flex; align-items: center; gap: 12px; } #setBody .row span { display: block; font-size: 12px; opacity: .8; }
+  #soundBtn { width: 56px; height: 56px; flex: none; border: 0; padding: 0; border-radius: 50%; background: url(../assets/v2/ui/SOUND.webp) center / contain no-repeat; } #soundBtn[aria-checked="false"] { background-image: url(../assets/v2/ui/MUTE.webp); }
+  #levels { display: grid; gap: 2px; } #levels label { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 10px; min-height: 44px; } #levels input { width: 100%; height: 28px; accent-color: #e8c97a; } #levels input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; } html[data-sound="off"] #levels { opacity: .45; }
+  #tierSet { border: 1px solid rgba(232, 201, 122, .5); border-radius: 10px; padding: 8px 12px 10px; margin: 0; } #tierSet legend { color: var(--gold); padding: 0 6px; } #tierSet label { display: flex; align-items: center; gap: 8px; min-height: 44px; } #tierSet input { width: 20px; height: 20px; accent-color: #e8c97a; } #tierAuto { opacity: .75; }
+  #tierNote { margin: 6px 0 0; font-size: 12px; opacity: .8; }
+  /* The game's name plate (UI-001): above the containers on wide screens, where there is room; on every screen it heads the rules panel. */
+  #logo { display: none; }
+  @media (min-aspect-ratio: 5/4) and (min-height: 501px) { #logo { display: block; width: min(100%, 200px); height: auto; margin: 0 auto; } #top .box img { height: clamp(72px, calc((100vh - 436px) / 3), 176px); } }
+  #gulls { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; display: none; } #app.g3d #gulls { display: block; } #app.g3d .gull { visibility: hidden; }
+</style>
+</head>
+<body>
+<div id="env" class="env" aria-hidden="true"><div class="far"><i class="glit a"></i><i class="glit b"></i><i class="fargull g1"><b></b></i><i class="fargull g2"><b></b></i></div><img class="deck" src="../assets/v2/env/day_deck.webp" alt=""><img class="lamp" src="../assets/v2/env/day_lamp.webp" alt=""></div>
+<div id="envN" class="env" aria-hidden="true"><div class="far"><i class="glit a"></i><i class="glit b"></i><i class="light"></i></div><img class="deck" data-src="../assets/v2/env/night_deck.webp" alt=""><img class="lamp" data-src="../assets/v2/env/night_lamp.webp" alt=""></div>
+<script type="importmap">{ "imports": { "three": "../../../../studio/web/vendor/three/build/three.module.js", "three/addons/": "../../../../studio/web/vendor/three/examples/jsm/" } }</script>
+<div id="app">
+  <canvas id="gulls" aria-hidden="true"></canvas>
+  <div id="tag">DEVELOPMENT BUILD<span class="long"> · first-version art, interface and sound</span> · maths model <span id="model"></span> (not certified) · demo credits only</div>
+  <div id="status" role="group" aria-label="Session"></div>
+  <div id="top"></div>
+  <div id="feature" role="status" aria-live="polite"><span id="fMode"></span><span id="fSpins"></span><span id="fOn"></span><span id="fMult"></span><span id="fCover"></span><button id="setBtn" aria-label="Settings and sound" aria-haspopup="dialog"></button><button id="rulesBtn" aria-label="Rules and paytable" aria-haspopup="dialog">i</button></div>
+  <div id="stage"><div id="perch"></div><div id="reels"></div><img id="frame" alt="">
+    <div id="note" role="status" aria-live="polite"><div class="feats"></div><h2></h2><p></p></div></div>
+  <div id="info">
+    <div class="panel"><h3>How it works</h3><ul><li>The gull covers one reel each spin. Fries, wallets and rings that land on his reel are collected.</li><li>Each one pays the value on it and goes into its container.</li><li>A container opens when it holds 5: Feeding Frenzy free spins.</li></ul></div>
+  </div>
+  <div id="foot">
+    <div id="bar"><div><span class="lab">BALANCE</span><b id="bal"></b></div><button id="spin" disabled>SPIN</button><div class="r"><span class="lab" id="winLabel">WIN</span><b id="win">£0.00</b></div></div>
+    <div id="bar2">
+      <div class="stake"><button id="stakeDown" aria-label="Lower the stake">−</button><span><span class="lab">STAKE</span><b id="stakeNow"></b></span><button id="stakeUp" aria-label="Raise the stake">+</button></div>
+      <div><span class="lab">NET POSITION</span><b id="net"></b></div>
+      <div class="r"><span class="lab">SESSION TIME</span><b id="time"></b></div>
+    </div>
+    <div id="tools" style="margin-top:6px">
+      <span id="msg" role="status" aria-live="polite"></span><button id="retry" hidden>Try again</button>
+    </div>
+  </div>
+</div>
+<dialog id="settings" aria-labelledby="setTitle"><header><h2 id="setTitle">Settings</h2><button id="setClose">Close</button></header><div id="setBody">
+  <div class="row"><button id="soundBtn" role="switch" aria-checked="true" aria-label="Sound"></button><div><b id="soundState">Sound on</b><span id="soundNote"></span></div></div>
+  <div id="levels"><label>Music <input type="range" id="musicLev" min="0" max="100" step="5" aria-label="Music level"></label><label>Effects <input type="range" id="fxLev" min="0" max="100" step="5" aria-label="Effects level"></label></div>
+  <fieldset id="tierSet"><legend>Picture quality</legend>
+    <label><input type="radio" name="tier" value="auto"> Automatic<span id="tierAuto"></span></label><label><input type="radio" name="tier" value="high"> High</label><label><input type="radio" name="tier" value="medium"> Standard</label><label><input type="radio" name="tier" value="low"> Reduced: still background, lighter gull</label>
+    <p id="tierNote">Changes the picture only. It never changes results, prizes or timing. Applied the next time the game is opened.</p></fieldset>
+</div></dialog>
+<dialog id="rules" aria-labelledby="rulesTitle"><header><img class="logo" alt="Chip Thief" src="../assets/v2/ui/LOGO.webp"><h2 id="rulesTitle">Rules and paytable</h2><button id="rulesClose">Close</button></header><div id="rulesBody"></div></dialog>
+<script type="module">
+// Boot: build the game core, then hand over. Nothing here decides a result or holds money.
+import { sfc32, SYMBOLS } from '../../math/model.js?v=20261202144255';
+import { VERSION, makeParams } from '../../math/params.js?v=20261202144255';
+import { RemoteServer } from './remote.js?v=20261202144255';
+import { Store } from './state.js?v=20261202144255';
+import { makeKeeper } from './persist.js?v=20261202144255';
+import { Controller } from './controller.js?v=20261202144255';
+import { makeStage, money } from './stage.js?v=20261202144255';
+import { rules } from './rules.js?v=20261202144255';
+import { MARKETS, pickMarket, problems } from './market.js?v=20261202144255';
+import { AutoPlay } from './autoplay.js?v=20261202144255';
+import { TIERS, pickTier } from '../../../../studio/web/core/quality.js?v=20261202144255';
+import { AudioManager } from '../../../../studio/web/audio/audio.js?v=20261202144255';
+import { makeSound } from './sound.js?v=20261202144255';
+
+const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), P = makeParams();
+// The market profile (market.js). Great Britain unless the operator, or in this demo build a tester, says otherwise.
+const DEMO = true, MARKET = { ...pickMarket({ search: location.search, storage: localStorage, demo: DEMO }) };
+{ const bad = problems(MARKET, P.stake); if (bad.length) throw new Error('market profile ' + MARKET.key + ': ' + bad.join('; ')); }
+const [startStates, frames, published] = await Promise.all([`../../math/start-states-${VERSION}.json`, '../assets/v2/frame/layout.json', `../../math/published-${VERSION}.json`].map(async f => (await fetch(f)).json()));
+// Where results come from. With ?server=<address> (for example ?server=/api with tools/mock_server.mjs) every result,
+// the balance and the containers live on that server, the maths engine is not even loaded here, and nothing is kept in
+// this browser but a session name. Without it, the demo runs the engine in the page and saves its state locally.
+const REMOTE = q.get('server');
+let keep = { failed: false, clear() {} }, loaded = { state: null, reason: 'none' }, server;
+if (REMOTE) {
+  const KEY = 'chip-thief-v2-session-' + MARKET.key; let session = null; try { if (q.has('fresh')) localStorage.removeItem(KEY); session = localStorage.getItem(KEY); } catch (e) { /* no storage: a new session each visit */ }
+  if (!session) { session = crypto.randomUUID(); try { localStorage.setItem(KEY, session); } catch (e) { /* as above */ } }
+  server = new RemoteServer({ base: REMOTE, session, market: MARKET.key });
+} else {
+  const { LocalServer } = await import('./server.js?v=20261202144255');
+  keep = makeKeeper({ area: localStorage, key: 'chip-thief-v2-demo-' + MARKET.key, modelVersion: VERSION });      // each market keeps its own demo balance
+  if (q.has('fresh')) keep.clear();
+  loaded = keep.load();
+  const secure = () => { const a = new Uint32Array(1); return () => (crypto.getRandomValues(a), a[0]); };
+  server = new LocalServer({ random: q.get('seed') ? sfc32(+q.get('seed')) : secure(), startStates, balance: MARKET.demoBalance, stakes: MARKET.stakes, saved: loaded.state, onSave: keep.save });
+}
+const store = new Store({ server, market: MARKET });
+const stage = makeStage({ assets: '../assets/v2/', frames, symbols: SYMBOLS, rows: P.rows, need: P.need, params: P });
+// The gulls in real time. If the browser cannot do it (or ?gull=2d asks for pictures), the game plays with the still pictures instead.
+// The real-time gull (three.js and two models, about 1.4 MB compressed) is fetched after the game can be played; until
+// it is in, and wherever it cannot run, the gull is shown by his still pictures.
+// The quality tier (PERF-005): chosen once for the device by the studio's rule, or given as ?tier=low|medium|high. The
+// page and the gull layer read it; nothing else looks at the device.
+// Player settings (UI-001): sound on or off, and picture quality. Kept in this browser only; they change nothing about results.
+const SET_KEY = 'chipThiefV2Settings', settings = (() => { const d = { sound: true, tier: 'auto', music: 0.8, effects: 1 }; try { return { ...d, ...JSON.parse(localStorage.getItem(SET_KEY) || '{}') }; } catch (e) { return d; } })();
+const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) { /* private window: the choice lasts for this visit */ } };
+const AUTO_TIER = pickTier(), TIER = TIERS[q.get('tier')] ? q.get('tier') : TIERS[settings.tier] ? settings.tier : AUTO_TIER; document.documentElement.dataset.tier = TIER; document.documentElement.dataset.sound = settings.sound ? 'on' : 'off';
+const loadGull = () => q.get('gull') === '2d' ? Promise.resolve(null) : import(q.has('src') ? './gull3d.js' : './gull3d.min.js?v=20261202144255').then(m => m.makeGullLayer({ canvas: $('gulls'), lib: '../../../../studio/library/characters/chip-gull-v3/', packed: false, quality: { maxDpr: TIERS[TIER].maxDpr, antialias: TIER !== 'low', idleHalfRate: TIER === 'low' } })).catch(e => { console.warn('real-time gull not available; using pictures:', e.message); return null; });
+// Sound (AUD-003): the studio's audio manager and the game's cue player. The page's settings are the one record of the
+// player's choice; nothing sounds before the first touch, and the files are fetched after the game can be played.
+const audio = new AudioManager({ storageKey: 'chipThiefV2Audio', defaults: { master: 1, music: 0.8, sfx: 1, ambience: 1 }, outputTrim: 0.75 });      // takes back most of the make-up gain the browser's compressor adds, so the measured file levels are the levels heard
+const sound = makeSound({ audio, base: '../assets/v2/audio/', format: AudioManager.format() });
+audio.setMuted(!settings.sound); sound.setLevels(settings); stage.useSound(sound);
+new MutationObserver(() => setTimeout(() => sound.follow(document.body.classList.contains('night')), 60)).observe(document.body, { attributes: true, attributeFilter: ['class'] });      // a round resumed or cut short changes the picture without a cue
+const ctrl = new Controller({ presentation: store.presentation(), stage });
+const pictures = await stage.preload();                  // every picture decoded before the first spin
+
+$('model').textContent = VERSION;
+// On short phones the stake buttons move into the main bar and session time and net position into the top line.
+const shortPhone = matchMedia('(max-aspect-ratio: 5/4) and (max-height: 720px)');
+function arrange() {
+  const stakeBox = document.querySelector('.stake'), net = $('net').parentElement, time = $('time').parentElement;
+  if (shortPhone.matches) { document.body.dataset.compact = '1'; $('bar').append(stakeBox); $('status').append(time, net); }
+  else { delete document.body.dataset.compact; $('bar2').append(stakeBox, net, time); }
+}
+shortPhone.addEventListener('change', arrange); arrange();
+// Rules and paytable: written from the model each time they are opened, at the stake now selected. Available in every state.
+const showRules = () => { $('rulesBody').innerHTML = rules({ P, pub: published, market: MARKET, stake: store.view().stake, money, assets: '../assets/v2/' }) + (DEMO ? demoSwitch() : ''); if (!$('rules').open) $('rules').showModal(); $('rulesBody').scrollTop = 0; };
+// Demo builds only: a tester may switch market. A production build gets its market from the operator and has no switch.
+const demoSwitch = () => `<div id="demoMarket"><b>Demo version</b> (not part of the game): rules of the market being shown.<br>${Object.values(MARKETS).map(m => `<button data-market="${m.key}" aria-pressed="${m.key === MARKET.key}">${m.name}</button>`).join('')}</div>`;
+$('rulesBody').addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.market; if (k && k !== MARKET.key && store.view().state === 'idle') { try { localStorage.setItem('chipThiefV2DemoMarket', k); } catch (x) { /* the link carries it */ } location.replace(location.pathname + '?market=' + k + (q.has('test') ? '&test' : '')); } });
+$('rulesBtn').onclick = showRules; $('rulesClose').onclick = () => $('rules').close();
+// ---- settings and sound
+const showSound = () => { $('soundBtn').setAttribute('aria-checked', String(settings.sound)); $('soundState').textContent = settings.sound ? 'Sound on' : 'Sound off'; $('soundNote').textContent = settings.sound ? 'Music, the sea and effects. Starts after your first tap.' : 'Everything is silent.'; $('musicLev').value = Math.round(settings.music * 100); $('fxLev').value = Math.round(settings.effects * 100); $('musicLev').disabled = $('fxLev').disabled = !settings.sound; document.documentElement.dataset.sound = settings.sound ? 'on' : 'off'; };
+$('setBtn').onclick = () => { showSound(); $('tierAuto').textContent = ` (${{ high: 'High', medium: 'Standard', low: 'Reduced' }[AUTO_TIER]} on this device)`; for (const r of document.querySelectorAll('#tierSet input')) r.checked = r.value === settings.tier; $('settings').showModal(); };
+$('setClose').onclick = () => $('settings').close(); $('settings').addEventListener('click', e => { if (e.target === $('settings')) $('settings').close(); });
+$('soundBtn').onclick = () => { settings.sound = !settings.sound; saveSettings(); showSound(); sound.setEnabled(settings.sound); };
+$('musicLev').oninput = e => { settings.music = e.target.value / 100; saveSettings(); sound.setLevels({ music: settings.music }); };
+$('fxLev').oninput = e => { settings.effects = e.target.value / 100; saveSettings(); sound.setLevels({ effects: settings.effects }); }; $('fxLev').onchange = () => sound.ui('ui-stake');      // a tick to judge the level by
+// Music drops under any panel that has to be read, and comes back after it. Panels opening and closing turn a page.
+const panels = () => sound.duck($('rules').open || $('settings').open || $('note').classList.contains('on'));
+for (const d of [$('rules'), $('settings')]) { new MutationObserver(() => { panels(); sound.ui('ui-panel'); }).observe(d, { attributes: true, attributeFilter: ['open'] }); }
+new MutationObserver(panels).observe($('note'), { attributes: true, attributeFilter: ['class'] });
+$('tierSet').addEventListener('change', e => { if (e.target.name === 'tier') { settings.tier = e.target.value; saveSettings(); } });
+$('rules').addEventListener('click', e => { if (e.target === $('rules')) $('rules').close(); });      // a tap outside the panel closes it
+let auto = null;                       // the auto-spin runner, in markets that have one
+const WHY = { wait: 'The next spin is available in a moment.', insufficient: 'Your balance is lower than the stake.', busy: '', stake: 'That stake is not available.', network: '' };
+const say = t => { $('msg').textContent = t || ''; };
+function controls() {
+  const v = store.view(), i = MARKET.stakes.indexOf(v.stake), idle = v.state === 'idle' && !(auto && auto.running); $('spin').disabled = !v.canSpin || !!(auto && auto.running);
+  $('stakeDown').disabled = !idle || i <= 0; $('stakeUp').disabled = !idle || i >= MARKET.stakes.length - 1;
+  $('retry').hidden = v.state !== 'error'; if (v.state === 'error') say(v.error.message);
+  stage.tick(v.sessionMs);                               // session time runs on, whatever is being shown
+  if (v.waitMs > 0) { clearTimeout(controls.due); controls.due = setTimeout(controls, v.waitMs + 4); }      // the button comes back the moment the shortest game cycle has passed, not at the next quarter second
+}
+store.subscribe(controls); setInterval(controls, 250);
+
+// A board to show before the first spin. It is built so that it cannot look like a result: reel 1 holds only letters
+// and reel 2 only pictures, so no symbol runs from the first reel and nothing on it could pay.
+const IDLE = [[5, 6, 7, 8], [0, 1, 2, 3, 4], [9, 5, 6, 7, 8], [3, 4, 0, 1, 2], [8, 9, 5, 6]];
+
+let view;
+try { view = await store.init(); }
+catch (e) {                                                  // the server could not be reached at all: say so, and offer to load again
+  stage.size(); say('The game could not reach the server, so it has not started. Your balance has not been changed.'); $('retry').hidden = false; $('retry').onclick = () => location.reload();
+  document.documentElement.dataset.ready = 'failed'; if (q.has('test')) window.__game = { failed: true, ready: true }; throw e;
+}
+$('app').classList.add('g2d'); if (q.has('noacts')) stage.gullActs(false);
+stage.size(); stage.snap({ view, night: false, round: null, grid: IDLE, covered: [2] }); ctrl.lastStake = view.stake; ctrl.ui();
+if (loaded.reason === 'model') say('The game was updated. Your balance was kept; the containers start again.');
+if (loaded.reason === 'corrupt') say('Saved demo data could not be read, so the demo has started again.');
+if (view.state === 'showing') { say('Welcome back: your Feeding Frenzy continues.'); ctrl.play().then(() => say('')); }
+
+async function spin() {
+  say(''); const r = await store.spin();
+  if (!r.ok) { if (r.reason !== 'network') say(WHY[r.reason] || ''); if (r.reason !== 'busy') sound.ui('ui-refused'); controls(); return r; }      // a failed request keeps its message until it is retried
+  sound.ui('ui-tap');
+  const stake = store.view().stake; await ctrl.play(); if (keep.failed) say('This browser is not saving progress, so a reload will start the demo again.');
+  return { ...r, stake, total: ctrl.win, round: ctrl.sawRound };
+}
+$('spin').onclick = () => { if (!(auto && auto.running)) spin(); };
+// One press, one game: a key held down must not start game after game (RTS 8A, 14D).
+$('spin').addEventListener('keydown', e => { if (e.repeat) e.preventDefault(); });
+
+// ---- Auto-spin: built only when the market's profile allows it. In Great Britain none of this exists on the page.
+if (MARKET.autoplay) {
+  const A = MARKET.autoplay, opt = (list, f) => list.map(v => `<option value="${v}">${f(v)}</option>`).join('');
+  document.body.insertAdjacentHTML('beforeend', `<dialog id="autoBox" aria-labelledby="autoTitle"><h2 id="autoTitle">Auto-spin</h2>
+    <p>Choose how many games to play and how much you are prepared to lose. Auto-spin stops at either, when Feeding Frenzy starts, or when you press Stop. Each game takes its normal time.</p>
+    <label>Games <select id="autoCount"><option value="">Choose</option>${opt(A.counts, v => v)}</select></label>
+    <label>Stop if I have lost <select id="autoLoss"><option value="">Choose</option>${opt(A.lossLimits, v => v + ' × stake')}</select></label>
+    <label>Stop on a single win of <select id="autoWin">${opt(A.winLimits, v => v ? v + ' × stake or more' : 'No limit')}</select></label>
+    <div class="row"><button id="autoCancel">Cancel</button><button id="autoStart" disabled>Start</button></div></dialog>`);
+  $('tools').insertAdjacentHTML('afterbegin', '<button id="autoBtn" aria-haspopup="dialog">AUTO</button>');
+  const END = { count: 'Auto-spin finished.', 'loss limit': 'Auto-spin stopped: your loss limit was reached.', 'win limit': 'Auto-spin stopped: a win reached your limit.', feature: 'Auto-spin stopped for Feeding Frenzy.', stopped: 'Auto-spin stopped.', insufficient: 'Auto-spin stopped: your balance is lower than the stake.' };
+  auto = new AutoPlay({ market: MARKET, store, playOne: () => spin(), waitForSpin: () => new Promise(done => { const t = setInterval(() => { if (store.view().canSpin || auto.halt) { clearInterval(t); done(); } }, 50); }),
+    onChange: s => { const b = $('autoBtn'); if (s.running) { b.dataset.on = '1'; b.textContent = `STOP (${s.left})`; } else { delete b.dataset.on; b.textContent = 'AUTO'; } controls(); } });
+  const ready = () => { $('autoStart').disabled = !($('autoCount').value && $('autoLoss').value); };
+  $('autoCount').onchange = ready; $('autoLoss').onchange = ready; $('autoCancel').onclick = () => $('autoBox').close();
+  $('autoBtn').onclick = () => { if (auto.running) auto.stop(); else if (store.view().state === 'idle') { ready(); $('autoBox').showModal(); } };
+  $('autoStart').onclick = async () => { $('autoBox').close(); const why = await auto.start({ count: +$('autoCount').value, lossLimit: +$('autoLoss').value, winLimit: +$('autoWin').value }); say(END[why] || 'Auto-spin stopped.'); };
+}
+
+$('retry').onclick = async () => { say(''); const r = await store.retry(); if (r.ok) await ctrl.play(); };
+// Changing the stake shows that stake level's own containers. Possible only between cycles.
+const step = d => { const v = store.view(), to = MARKET.stakes[MARKET.stakes.indexOf(v.stake) + d]; if (to && store.setStake(to)) { sound.ui('ui-stake'); const n = store.view(); stage.counts(n.counts, []); ctrl.lastStake = n.stake; ctrl.win = 0; ctrl.ui(); } controls(); };
+$('stakeDown').onclick = () => step(-1); $('stakeUp').onclick = () => step(1);
+// The stage changes size when the window does, and also when anything round it changes height (a message line, the
+// figures in the bar). Both must re-place the frame, or its opening drifts off the reels.
+new ResizeObserver(() => stage.size()).observe($('stage')); addEventListener('resize', () => stage.size());
+controls();
+// Test hook, only with ?test in the address. It gives tests the same objects the page uses.
+if (q.has('test')) window.__game = { store, server, ctrl, stage, spin, keep, auto, market: MARKET, loaded: loaded.reason, remote: !!REMOTE, pictures, tier: TIER, settings, sound, ready: true, full: false };
+document.documentElement.dataset.ready = '1';
+// ---- after first playable: the parts only a feature needs, and the real-time gull (PERF-003)
+setTimeout(async () => {
+  document.body.classList.add('late'); for (const im of document.querySelectorAll('#envN img[data-src]')) im.src = im.dataset.src; stage.preloadLate();
+  const gullIn = loadGull(); if (settings.sound) sound.load(gullIn);      // nothing is fetched for a player who has sound off
+  const layer = await gullIn;
+  // he takes over from the still pictures at a moment when every gull is standing on his perch (between flights, also inside a round)
+  const busy = () => [...ctrl.active].some(([k, n]) => n > 0 && /collect|gull/i.test(k)) || [...document.querySelectorAll('.gull')].some(g => g.classList.contains('air') || g.dataset.away);
+  const swap = () => { if (busy()) return setTimeout(swap, 120); if (layer) { $('app').classList.remove('g2d'); stage.use3d(layer); } if (window.__game) window.__game.full = true; document.documentElement.dataset.full = '1'; };
+  swap();
+}, 0);
+</script>
+</body>
+</html>

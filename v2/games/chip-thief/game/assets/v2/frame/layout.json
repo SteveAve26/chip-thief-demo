@@ -1,0 +1,175 @@
+{
+ "FRAME": {
+  "image": [
+   1536,
+   1536
+  ],
+  "rows": [
+   4,
+   5,
+   5,
+   5,
+   4
+  ],
+  "window": {
+   "left": 0.14286,
+   "right": 0.85714,
+   "top": 0.14286,
+   "bottom": 0.85714
+  },
+  "outer": {
+   "left": 0.03679,
+   "right": 0.96321,
+   "top": 0.06071,
+   "bottom": 0.95714
+  },
+  "perchY": 0.06071,
+  "note": "window is the full 5 x 5 square of cells; the outer columns use the middle 4 rows"
+ },
+ "SHELF3": {
+  "image": [
+   1536,
+   600
+  ],
+  "bays": [
+   {
+    "x": 0.20345,
+    "standY": 0.83654,
+    "width": 0.26207
+   },
+   {
+    "x": 0.5,
+    "standY": 0.83654,
+    "width": 0.26206
+   },
+   {
+    "x": 0.79655,
+    "standY": 0.83654,
+    "width": 0.26207
+   }
+  ],
+  "note": "a container picture is centred on x with its base on standY; fractions of this image"
+ },
+ "SHELF1": {
+  "image": [
+   640,
+   640
+  ],
+  "bays": [
+   {
+    "x": 0.5,
+    "standY": 0.84658,
+    "width": 0.6909
+   }
+  ],
+  "note": "a container picture is centred on x with its base on standY; fractions of this image"
+ },
+ "FRAME_SLIM": {
+  "image": [
+   1536,
+   1536
+  ],
+  "rows": [
+   4,
+   5,
+   5,
+   5,
+   4
+  ],
+  "window": {
+   "left": 0.11832,
+   "right": 0.88168,
+   "top": 0.11832,
+   "bottom": 0.88168
+  },
+  "outer": {
+   "left": 0.04833,
+   "right": 0.95167,
+   "top": 0.05725,
+   "bottom": 0.96183
+  },
+  "perchY": 0.05725,
+  "note": "window is the full 5 x 5 square of cells; the outer columns use the middle 4 rows"
+ },
+ "KIOSK": {
+  "image": [
+   1536,
+   1536
+  ],
+  "rows": [
+   4,
+   5,
+   5,
+   5,
+   4
+  ],
+  "window": {
+   "left": 0.1875,
+   "right": 0.8125,
+   "top": 0.25872,
+   "bottom": 0.88372
+  },
+  "outer": {
+   "left": 0.09531,
+   "right": 0.90469,
+   "top": 0.0444,
+   "bottom": 0.9556
+  },
+  "perchY": 0.0444,
+  "note": "window is the full 5 x 5 square of cells; the outer columns use the middle 4 rows"
+ },
+ "KIOSK_SLIM": {
+  "image": [
+   1536,
+   1536
+  ],
+  "rows": [
+   4,
+   5,
+   5,
+   5,
+   4
+  ],
+  "window": {
+   "left": 0.14286,
+   "right": 0.85714,
+   "top": 0.19672,
+   "bottom": 0.91101
+  },
+  "outer": {
+   "left": 0.0779,
+   "right": 0.9221,
+   "top": 0.05685,
+   "bottom": 0.94315
+  },
+  "perchY": 0.05685,
+  "note": "window is the full 5 x 5 square of cells; the outer columns use the middle 4 rows"
+ },
+ "KIOSK_TALL": {
+  "image": [
+   1536,
+   1536
+  ],
+  "rows": [
+   4,
+   5,
+   5,
+   5,
+   4
+  ],
+  "window": {
+   "left": 0.17742,
+   "right": 0.82258,
+   "top": 0.25107,
+   "bottom": 0.89623
+  },
+  "outer": {
+   "left": 0.11875,
+   "right": 0.88125,
+   "top": 0.02957,
+   "bottom": 0.97043
+  },
+  "perchY": 0.02957,
+  "note": "window is the full 5 x 5 square of cells; the outer columns use the middle 4 rows"
+ }
+}
