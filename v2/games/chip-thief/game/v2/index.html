@@ -305,19 +305,19 @@
 <dialog id="rules" aria-labelledby="rulesTitle"><header><img class="logo" alt="Chip Thief" src="../assets/v2/ui/LOGO.webp"><h2 id="rulesTitle">Rules and paytable</h2><button id="rulesClose">Close</button></header><div id="rulesBody"></div></dialog>
 <script type="module">
 // Boot: build the game core, then hand over. Nothing here decides a result or holds money.
-import { sfc32, SYMBOLS } from '../../math/model.js?v=20261202144255';
-import { VERSION, makeParams } from '../../math/params.js?v=20261202144255';
-import { RemoteServer } from './remote.js?v=20261202144255';
-import { Store } from './state.js?v=20261202144255';
-import { makeKeeper } from './persist.js?v=20261202144255';
-import { Controller } from './controller.js?v=20261202144255';
-import { makeStage, money } from './stage.js?v=20261202144255';
-import { rules } from './rules.js?v=20261202144255';
-import { MARKETS, pickMarket, problems } from './market.js?v=20261202144255';
-import { AutoPlay } from './autoplay.js?v=20261202144255';
-import { TIERS, pickTier } from '../../../../studio/web/core/quality.js?v=20261202144255';
-import { AudioManager } from '../../../../studio/web/audio/audio.js?v=20261202144255';
-import { makeSound } from './sound.js?v=20261202144255';
+import { sfc32, SYMBOLS } from '../../math/model.js?v=20261202145317';
+import { VERSION, makeParams } from '../../math/params.js?v=20261202145317';
+import { RemoteServer } from './remote.js?v=20261202145317';
+import { Store } from './state.js?v=20261202145317';
+import { makeKeeper } from './persist.js?v=20261202145317';
+import { Controller } from './controller.js?v=20261202145317';
+import { makeStage, money } from './stage.js?v=20261202145317';
+import { rules } from './rules.js?v=20261202145317';
+import { MARKETS, pickMarket, problems } from './market.js?v=20261202145317';
+import { AutoPlay } from './autoplay.js?v=20261202145317';
+import { TIERS, pickTier } from '../../../../studio/web/core/quality.js?v=20261202145317';
+import { AudioManager } from '../../../../studio/web/audio/audio.js?v=20261202145317';
+import { makeSound } from './sound.js?v=20261202145317';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), P = makeParams();
 // The market profile (market.js). Great Britain unless the operator, or in this demo build a tester, says otherwise.
@@ -334,9 +334,14 @@ if (REMOTE) {
   if (!session) { session = crypto.randomUUID(); try { localStorage.setItem(KEY, session); } catch (e) { /* as above */ } }
   server = new RemoteServer({ base: REMOTE, session, market: MARKET.key });
 } else {
-  const { LocalServer } = await import('./server.js?v=20261202144255');
+  const { LocalServer } = await import('./server.js?v=20261202145317');
   keep = makeKeeper({ area: localStorage, key: 'chip-thief-v2-demo-' + MARKET.key, modelVersion: VERSION });      // each market keeps its own demo balance
-  if (q.has('fresh')) keep.clear();
+  // Review start (?near), demo only: every container begins one short of full, so each feature can be reached and looked
+  // at quickly. It is not how a game starts (that is drawn from the model's long-run table) and it is said on the banner.
+  // The demo starts again on each visit. This block is not in the release build.
+  const NEAR = q.has('near');
+  if (NEAR) { startStates.total = 1; startStates.list = [[...P.need.map(n => n - 1), 1]]; $('tag').insertAdjacentHTML('beforeend', ' · review start: containers one short of full, not a normal start'); }
+  if (q.has('fresh') || NEAR) keep.clear();
   loaded = keep.load();
   const secure = () => { const a = new Uint32Array(1); return () => (crypto.getRandomValues(a), a[0]); };
   server = new LocalServer({ random: q.get('seed') ? sfc32(+q.get('seed')) : secure(), startStates, balance: MARKET.demoBalance, stakes: MARKET.stakes, saved: loaded.state, onSave: keep.save });
@@ -352,7 +357,7 @@ const stage = makeStage({ assets: '../assets/v2/', frames, symbols: SYMBOLS, row
 const SET_KEY = 'chipThiefV2Settings', settings = (() => { const d = { sound: true, tier: 'auto', music: 0.8, effects: 1 }; try { return { ...d, ...JSON.parse(localStorage.getItem(SET_KEY) || '{}') }; } catch (e) { return d; } })();
 const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) { /* private window: the choice lasts for this visit */ } };
 const AUTO_TIER = pickTier(), TIER = TIERS[q.get('tier')] ? q.get('tier') : TIERS[settings.tier] ? settings.tier : AUTO_TIER; document.documentElement.dataset.tier = TIER; document.documentElement.dataset.sound = settings.sound ? 'on' : 'off';
-const loadGull = () => q.get('gull') === '2d' ? Promise.resolve(null) : import(q.has('src') ? './gull3d.js' : './gull3d.min.js?v=20261202144255').then(m => m.makeGullLayer({ canvas: $('gulls'), lib: '../../../../studio/library/characters/chip-gull-v3/', packed: false, quality: { maxDpr: TIERS[TIER].maxDpr, antialias: TIER !== 'low', idleHalfRate: TIER === 'low' } })).catch(e => { console.warn('real-time gull not available; using pictures:', e.message); return null; });
+const loadGull = () => q.get('gull') === '2d' ? Promise.resolve(null) : import(q.has('src') ? './gull3d.js' : './gull3d.min.js?v=20261202145317').then(m => m.makeGullLayer({ canvas: $('gulls'), lib: '../../../../studio/library/characters/chip-gull-v3/', packed: false, quality: { maxDpr: TIERS[TIER].maxDpr, antialias: TIER !== 'low', idleHalfRate: TIER === 'low' } })).catch(e => { console.warn('real-time gull not available; using pictures:', e.message); return null; });
 // Sound (AUD-003): the studio's audio manager and the game's cue player. The page's settings are the one record of the
 // player's choice; nothing sounds before the first touch, and the files are fetched after the game can be played.
 const audio = new AudioManager({ storageKey: 'chipThiefV2Audio', defaults: { master: 1, music: 0.8, sfx: 1, ambience: 1 }, outputTrim: 0.75 });      // takes back most of the make-up gain the browser's compressor adds, so the measured file levels are the levels heard
@@ -375,7 +380,7 @@ shortPhone.addEventListener('change', arrange); arrange();
 const showRules = () => { $('rulesBody').innerHTML = rules({ P, pub: published, market: MARKET, stake: store.view().stake, money, assets: '../assets/v2/' }) + (DEMO ? demoSwitch() : ''); if (!$('rules').open) $('rules').showModal(); $('rulesBody').scrollTop = 0; };
 // Demo builds only: a tester may switch market. A production build gets its market from the operator and has no switch.
 const demoSwitch = () => `<div id="demoMarket"><b>Demo version</b> (not part of the game): rules of the market being shown.<br>${Object.values(MARKETS).map(m => `<button data-market="${m.key}" aria-pressed="${m.key === MARKET.key}">${m.name}</button>`).join('')}</div>`;
-$('rulesBody').addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.market; if (k && k !== MARKET.key && store.view().state === 'idle') { try { localStorage.setItem('chipThiefV2DemoMarket', k); } catch (x) { /* the link carries it */ } location.replace(location.pathname + '?market=' + k + (q.has('test') ? '&test' : '')); } });
+$('rulesBody').addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.market; if (k && k !== MARKET.key && store.view().state === 'idle') { try { localStorage.setItem('chipThiefV2DemoMarket', k); } catch (x) { /* the link carries it */ } location.replace(location.pathname + '?market=' + k + (q.has('test') ? '&test' : '') + (q.has('near') ? '&near' : '')); } });
 $('rulesBtn').onclick = showRules; $('rulesClose').onclick = () => $('rules').close();
 // ---- settings and sound
 const showSound = () => { $('soundBtn').setAttribute('aria-checked', String(settings.sound)); $('soundState').textContent = settings.sound ? 'Sound on' : 'Sound off'; $('soundNote').textContent = settings.sound ? 'Music, the sea and effects. Starts after your first tap.' : 'Everything is silent.'; $('musicLev').value = Math.round(settings.music * 100); $('fxLev').value = Math.round(settings.effects * 100); $('musicLev').disabled = $('fxLev').disabled = !settings.sound; document.documentElement.dataset.sound = settings.sound ? 'on' : 'off'; };
@@ -428,6 +433,15 @@ async function spin() {
 $('spin').onclick = () => { if (!(auto && auto.running)) spin(); };
 // One press, one game: a key held down must not start game after game (RTS 8A, 14D).
 $('spin').addEventListener('keydown', e => { if (e.repeat) e.preventDefault(); });
+// The space bar plays a game, wherever the focus is, unless a panel is open or the focus is on another control (which
+// the space bar then works as usual). Only the press counts, never the repeat of a held key, and it goes through the
+// same button, so it can do nothing the button cannot.
+document.addEventListener('keydown', e => {
+  if (e.code !== 'Space' || e.target === $('spin')) return;
+  if (e.target.closest && e.target.closest('button, input, select, textarea, a, dialog')) return;
+  e.preventDefault(); if (e.repeat || document.querySelector('dialog[open]') || $('spin').disabled) return;
+  $('spin').click();
+});
 
 // ---- Auto-spin: built only when the market's profile allows it. In Great Britain none of this exists on the page.
 if (MARKET.autoplay) {
