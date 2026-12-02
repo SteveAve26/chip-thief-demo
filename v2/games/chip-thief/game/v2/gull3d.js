@@ -82,10 +82,10 @@ export async function makeGullLayer({ canvas, lib, packed = false, quality = {} 
     // or more while the flying model is made ready (seen as the worst frame of the first cascade, perf_cascade.mjs).
     if (!warmed) { warmed = true; P.root.visible = F.root.visible = item.visible = true; renderer.compile(scene, camera); for (const t of [P.open, F.open, closedP, closedF, glintTex]) if (t) renderer.initTexture(t);
       const w0 = performance.now(); renderer.render(scene, camera); renderer.getContext().finish(); warmMs = Math.round(performance.now() - w0); renderer.clear(); item.visible = false; }      // one real draw sends the meshes' buffers too; cleared at once, so nothing of it is seen
-    return { key, g, P, F, item, k: V.k, variant, how: 'beak', size: 60, x: 0, y: 0, tx: 0, ty: 0, move: null, air: 0, flap: 0, heading: 0, bank: 0, phase: Math.random() * 6, turn: 0, climb: 0, yaw: 0, pitch: 0, look: { yaw: 0, pitch: 0, until: 0 }, blinkAt: 1 + Math.random() * 4, blink: 0, clock: Math.random() * 3, act: null, actAt: 6 + Math.random() * 8, glint };
+    return { key, g, P, F, item, k: V.k, variant, how: 'beak', size: 60, far: 1, x: 0, y: 0, tx: 0, ty: 0, move: null, air: 0, flap: 0, heading: 0, bank: 0, phase: Math.random() * 6, turn: 0, climb: 0, yaw: 0, pitch: 0, look: { yaw: 0, pitch: 0, until: 0 }, blinkAt: 1 + Math.random() * 4, blink: 0, clock: Math.random() * 3, act: null, actAt: 6 + Math.random() * 8, glint };
   }
   function pose(b, dt) {
-    const s = b.size / HEIGHT * b.k; b.g.position.set(b.x, H - b.y, 0); b.g.scale.setScalar(s);
+    const s = b.size / HEIGHT * b.k * b.far; b.g.position.set(b.x, H - b.y, 0); b.g.scale.setScalar(s);
     const flying = b.air > 0.14, P = b.P, F = b.F; P.root.visible = !flying; F.root.visible = flying;
     // three-quarter view at rest; in the air he turns towards where he is going and banks into it
     // In the air he is tilted so the spread wings face the viewer (seen from a little above), turns part of the way
@@ -126,9 +126,9 @@ export async function makeGullLayer({ canvas, lib, packed = false, quality = {} 
     else if (b.fade) { const k = 1 - (now - b.fade.t0) / 160; if (k <= 0) { b.fade = null; b.pose = null; } else b.pose = Object.fromEntries(Object.entries(b.fade.from).map(([n, v]) => [n, v * k])); }
     else b.pose = null;
     if (b.move) {
-      const m = b.move, t = Math.max(0, Math.min(1, (now - m.t0) / m.ms)), k = ease(t), dx = m.x1 - m.x0, dy = m.y1 - m.y0, dist = Math.hypot(dx, dy) || 1;
+      const m = b.move; if (m.far0 === undefined) { m.far0 = b.far; m.far1 = 1; } const t = Math.max(0, Math.min(1, (now - m.t0) / m.ms)), k = ease(t), dx = m.x1 - m.x0, dy = m.y1 - m.y0, dist = Math.hypot(dx, dy) || 1;
       const lift = Math.min(b.size * 0.7, dist * 0.22) * Math.sin(Math.PI * k);
-      b.x = m.x0 + dx * k; b.y = m.y0 + dy * k - lift;
+      b.x = m.x0 + dx * k; b.y = m.y0 + dy * k - lift; b.far = m.far0 + (m.far1 - m.far0) * k;      // far: drawn smaller where the stage says he is further off
       const up = m.fromGround ? Math.min(1, t / 0.22) : 1, down = m.land ? Math.min(1, (1 - t) / 0.2) : 1; b.air = m.hop ? 0 : Math.min(up, down);
       b.squat = m.hop ? 0.16 * (hold(t, 0, 0.12, 0.14, 0.3) + hold(t, 0.78, 0.9, 0.92, 1)) : 0;      // a hop: crouch, short arc, settle - still the perched model
       b.flap = t < 0.75 ? 1 : 0.35; b.turn += (Math.max(-1, Math.min(1, dx / dist)) - b.turn) * Math.min(1, dt * 14); b.climb += ((-dy / dist) * (1 - k) - b.climb) * Math.min(1, dt * 10);
@@ -162,11 +162,12 @@ export async function makeGullLayer({ canvas, lib, packed = false, quality = {} 
       const keep = new Set(list.map(b => b.key)), now = performance.now(), had = [...birds.values()].some(b => !b.leaving);
       // A gull that is no longer wanted takes off and leaves over the nearer edge of the screen; he is removed when he is out of sight.
       for (const [k, b] of birds) if (!keep.has(k) && !b.leaving) { b.leaving = true; b.item.visible = false; b.act = null; const left = b.x < W / 2;
-        b.move = { x0: b.x, y0: b.y, x1: left ? -b.size * 2.5 : W + b.size * 2.5, y1: b.y - H * 0.18, t0: now, ms: 900, fromGround: b.air === 0, fresh: b.air === 0, land: false, done: () => { drop(b); } }; }
+        b.move = { x0: b.x, y0: b.y, x1: left ? -b.size * 2.5 : W + b.size * 2.5, y1: b.y - b.size * 0.2, far0: b.far, far1: 0.5, t0: now, ms: 900, fromGround: b.air === 0, fresh: b.air === 0, land: false, done: () => { drop(b); } }; }
       let joined = 0;
       for (const d of list) { let b = birds.get(d.key); const fresh = !b; if (fresh) { b = makeBird(d.key, [0, 1, 2].find(v => ![...birds.values()].some(o => !o.leaving && o.variant === v)) || 0); birds.set(d.key, b); }
         // A gull joining others already on stage (The Gull Gang) flies in from the nearer side and lands on his reel, a little after the one before him.
-        if (fresh && had) { const left = d.x < W / 2; b.size = d.size; b.tx = d.x; b.ty = d.y; b.x = left ? -d.size * 2.5 : W + d.size * 2.5; b.y = d.y - H * 0.2; b.air = 1;
+        if (fresh && had) { const left = d.x < W / 2; b.size = d.size; b.tx = d.x; b.ty = d.y; b.x = left ? -d.size * 2.5 : W + d.size * 2.5; b.y = d.y - d.size * 0.3; b.far = 0.5; b.air = 1;      // low and small at the edge: on a tall screen the containers and their counts are just above the kiosk, and a gull must not cross them
+         
           b.move = { x0: b.x, y0: b.y, x1: d.x, y1: d.y, t0: now + 180 * joined++, ms: 950, fromGround: false, fresh: true, land: true }; continue; }
         b.size = d.size; b.tx = d.x; b.ty = d.y;
         if (fresh || (!b.move && b.air === 0 && Math.hypot(b.x - d.x, b.y - d.y) < d.size * 0.5)) { b.x = d.x; b.y = d.y; }      // new, or the layout shifted under him (less than half a reel): no animation
@@ -176,11 +177,11 @@ export async function makeGullLayer({ canvas, lib, packed = false, quality = {} 
         else if (b.move.land) { b.move.x1 = d.x; b.move.y1 = d.y; }      // already on his way to a perch: it has moved, so he lands on the new one
         if (!b.move) b.item.visible = b.item.visible && b.air > 0; }
     },
-    fly(key, x, y, ms, { land = false } = {}) { const b = birds.get(key); if (!b) return; b.move = { x0: b.x, y0: b.y, x1: x, y1: y, t0: performance.now(), ms: Math.max(1, ms), fromGround: b.air === 0, fresh: b.air === 0, land }; if (land) b.item.visible = false; },
+    fly(key, x, y, ms, { land = false, far = 1 } = {}) { const b = birds.get(key); if (!b) return; b.move = { far0: b.far, far1: land ? 1 : far, x0: b.x, y0: b.y, x1: x, y1: y, t0: performance.now(), ms: Math.max(1, ms), fromGround: b.air === 0, fresh: b.air === 0, land }; if (land) b.item.visible = false; },
     carry(key, url, how = 'beak') { const b = birds.get(key); if (!b) return; b.how = how; b.item.visible = !!url; if (url) b.item.material.map = picture(url); },
     // Everything at rest at once (start-up, recovery, a cycle cut short): gulls on their way out are gone.
     settle() { for (const [k, b] of birds) if (b.leaving) { drop(b); } },
-    place(key, x, y) { const b = birds.get(key); if (b) { b.x = x; b.y = y; b.move = null; b.air = 0; b.turn = 0; b.climb = 0; b.item.visible = false; } },
+    place(key, x, y) { const b = birds.get(key); if (b) { b.x = x; b.y = y; b.far = 1; b.move = null; b.air = 0; b.turn = 0; b.climb = 0; b.item.visible = false; } },
     night(on) { darkTo = on ? 1 : 0; },
     warm(urls) { urls.forEach(picture); },      // fetch and prepare the pictures he will carry
     // Play a personality clip on one gull (or all, key = null) if he is standing still; `slow` stretches it for test captures.
@@ -192,7 +193,7 @@ export async function makeGullLayer({ canvas, lib, packed = false, quality = {} 
     // round the joints of the model he is shown as, in their current pose, widened by a margin for the flesh and the
     // wing tips beyond the last joint (a fifth of his height perched, half of it flying).
     bounds() { const box = new THREE.Box3(), v = new THREE.Vector3(), out = []; for (const b of birds.values()) { const flying = b.F.root.visible, part = flying ? b.F : b.P; b.g.updateWorldMatrix(true, true); box.makeEmpty();
-        for (const bone of Object.values(part.bones)) box.expandByPoint(bone.getWorldPosition(v)); box.expandByScalar(b.size * (flying ? 0.5 : 0.2)); if (b.item.visible) box.expandByObject(b.item);
+        for (const bone of Object.values(part.bones)) box.expandByPoint(bone.getWorldPosition(v)); box.expandByScalar(b.size * b.far * (flying ? 0.5 : 0.2)); if (b.item.visible) box.expandByObject(b.item);
         out.push({ key: b.key, flying, leaving: !!b.leaving, box: [box.min.x, H - box.max.y, box.max.x, H - box.min.y].map(Math.round) }); } return out; },
     // for tests: where each gull is and what it is doing
     state: () => [...birds.values()].filter(b => !b.leaving).map(b => ({ key: b.key, x: Math.round(b.x), y: Math.round(b.y), air: +b.air.toFixed(2), moving: !!b.move, carrying: b.item.visible, how: b.how, variant: b.variant, act: b.act ? b.act.name : null, flying: b.F.root.visible, size: b.size })),

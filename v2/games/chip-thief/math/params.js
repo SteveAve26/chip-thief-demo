@@ -1,7 +1,7 @@
 // Chip Thief V2 - model parameters (MATH-001). One place for every number the rules use. The game's client config is
 // generated from this file; nothing here is edited in the client. Version and status are part of the record.
 // STATUS: working model under tuning. Not approved, not certified.
-import { SYMBOLS, parts } from './model.js?v=20261202145317';
+import { SYMBOLS, parts } from './model.js?v=20261202163217';
 
 export const VERSION = '0.5.0';
 

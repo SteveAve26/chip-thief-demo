@@ -3,7 +3,7 @@
 // positions (the rigged gull and the production effects replace these in ANI-002 to ANI-005 and the VFX tasks).
 //
 // Methods only start motion and return; the controller owns all timing.
-import { startPanels, addedRule, exitText } from './transitions.js?v=20261202145317';
+import { startPanels, addedRule, exitText } from './transitions.js?v=20261202163217';
 const NAME = { MINI: 'Midnight Raid', MAJOR: 'The Gull Gang', GRAND: 'The Big Heist' }, MARK = { MINI: '▾', MAJOR: '●', GRAND: '◆' };      // marker shapes as on the containers: chevron, round, diamond
 const TYPES = ['MINI', 'MAJOR', 'GRAND'], BOXART = { MINI: 'CRATE', MAJOR: 'CASE', GRAND: 'SAFE' }, ITEM = { MINI: 'fries', MAJOR: 'wallets', GRAND: 'rings' };
 export const FEATURE = { MINI: 'Midnight Raid: more loot lands', MAJOR: 'The Gull Gang: three reels covered', GRAND: 'The Big Heist: cash multiplied' };
@@ -14,7 +14,7 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
   // Symbol pictures come in two sizes. The small set is used when a symbol is drawn at 128 device pixels or less, which
   // is every phone layout today: a quarter of the pixels to decode and scale (PERF-006).
   let symDir = 'symbols/256/';
-  const DROP = { side: 0.6, above: 0.9, item: 0.62 };      // how far from a container's picture he hovers to drop an item, in gull heights; how far above an item he stops, in symbol heights
+  const DROP = { side: 1.1, above: 0.9, item: 0.62, far: 0.6 };      // far: where the containers sit above the reels (tall screens) he is drawn this much smaller over them, as if further off, so he does not cover their counts      // how far from a container's picture he hovers to drop an item, in gull heights; how far above an item he stops, in symbol heights
   const CARRIED = { FRY: 'FRY_C', RNG: 'RNG_C' };      // what the gull holds: the carton without its reel badge, the ring without its box (AST-003)
   const GULL = { cells: 1.55, min: 48, max: 112 };      // his standing height: in symbol heights, and the limits in px
   let cell = 60, gullPx = 62, perchTop = 0, tiles = [], gulls = [], counts = [0, 0, 0], active = [], open = new Set(), last = { win: 0 }, roundNow = null, covered = [];
@@ -44,7 +44,7 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
   const perchOf = g => { const r = $('reels'), [ox, oy] = off(); return [ox + r.offsetLeft + (+g.dataset.reel + .5) * cell, oy + perchTop]; };
   const sync = () => { if (!layer) return; const app = $('app'); layer.resize(app.clientWidth, app.clientHeight); layer.birds(gulls.map(g => { const [x, y] = perchOf(g); return { key: g._k, x, y, size: gullPx }; })); };
   const home = g => { const r = $('reels'); g.style.left = r.offsetLeft + (+g.dataset.reel + .5) * cell - gullPx / 2 + 'px'; g.style.top = perchTop - gullPx * .92 + 'px'; };
-  const moveTo = (g, x, y) => { if (layer) { const [ox, oy] = off(); layer.fly(g._k, ox + x, oy + y + gullPx * 0.45, flightMs * pace); } g.dataset.away = '1'; clearTimeout(g._back); g.classList.add('air'); g.style.left = x - gullPx / 2 + 'px'; g.style.top = y - gullPx / 2 + 'px'; };
+  const moveTo = (g, x, y, far = 1) => { if (layer) { const [ox, oy] = off(); layer.fly(g._k, ox + x, oy + y + gullPx * 0.45, flightMs * pace, { far }); } g.dataset.away = '1'; clearTimeout(g._back); g.classList.add('air'); g.style.left = x - gullPx / 2 + 'px'; g.style.top = y - gullPx / 2 + 'px'; };
   const gullFor = c => gulls.find(g => +g.dataset.reel === c.reel) || gulls[0];
   // Each container is one picture holding its nine states side by side (tools/process_containers_v2.py); a state is shown by sliding it.
   const STATES = ['0', '1', '2', '3', '4', '5', 'open1', 'open2', 'open'];
@@ -171,7 +171,7 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
       // the amount this item pays is shown on it as the gull comes for it (with the multiplier when one applies)
       const el = tiles[c.reel][c.row], tag = doc.createElement('em'); tag.textContent = money(c.value) + (c.mult > 1 ? ` ×${c.mult}` : ''); el.appendChild(tag);
       // he stops above the item and reaches down for it, so the amount shown on it is not under him (QA-006)
-      const r = $('reels'); moveTo(gullFor(c), r.offsetLeft + (c.reel + .5) * cell, r.offsetTop + top(c.reel) + (c.row + .5) * cell - cell * DROP.item);
+      const r = $('reels'); moveTo(gullFor(c), r.offsetLeft + (c.reel + .5) * cell, r.offsetTop + top(c.reel) + (c.row + .5) * cell - cell * DROP.item - Math.max(0, gullPx - cell * .95) * .5);      // a gull taller than a symbol stops that much higher
     },
     pickUp(c) { const b = $(c.type); b.dataset.last = money(c.pay); tiles[c.reel][c.row].classList.add('gone'); const g = gullFor(c); g.classList.add('carry');
       if (layer) layer.carry(g._k, `${assets}symbols/128/${CARRIED[c.symbol] || c.symbol}.webp`, c.type === 'MAJOR' ? 'claw' : 'beak');      // fries and the ring in the beak, the wallet in his feet
@@ -180,7 +180,7 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
     // right) and above it on narrow ones (containers in a row), so that he is never over the count line under the
     // picture when it changes (QA-006).
     flyToContainer(c) { const im = $(c.type).querySelector('img').getBoundingClientRect(), s = $('stage').getBoundingClientRect(), stacked = doc.defaultView.getComputedStyle($('top')).flexDirection === 'column';
-      if (stacked) moveTo(gullFor(c), im.right - s.left + gullPx * DROP.side, im.top - s.top + im.height * 0.2 - gullPx * 0.45); else moveTo(gullFor(c), im.left - s.left + im.width / 2, im.top - s.top - gullPx * DROP.above); },
+      if (stacked) moveTo(gullFor(c), im.right - s.left + gullPx * DROP.side, im.top - s.top + im.height * 0.05 - gullPx * 0.45); else moveTo(gullFor(c), im.left - s.left + im.width / 2, im.top - s.top - gullPx * DROP.far * DROP.above, DROP.far); },
     deposit(c) { const g = gullFor(c); g.classList.remove('carry'); if (layer) layer.carry(g._k, null); },
     flyHome(c) { const g = gullFor(c); g.classList.remove('air'); home(g); if (layer) { const [x, y] = perchOf(g); layer.fly(g._k, x, y, flightMs * pace, { land: true }); } clearTimeout(g._back); g._back = setTimeout(() => { delete g.dataset.away; }, 360); },      // `away` until he is back on the rail
     // ---- feature
