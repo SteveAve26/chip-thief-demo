@@ -15,7 +15,7 @@
 // What may overlap and what may not (ANIMATION_SPECIFICATION 6.1) is written in FORBID and enforced: starting an
 // activity while one it may not overlap is running is recorded as a violation (and throws when `strict`).
 
-import { TRANSITIONS, ADDED, kindFor } from './transitions.js?v=20261202191222';      // how long each bonus transition is shown (ANI-011)
+import { TRANSITIONS, ADDED, kindFor } from './transitions.js?v=20261204025515';      // how long each bonus transition is shown (ANI-011)
 
 export const T = {                       // milliseconds. Each is the time a viewer needs to read that event, no more.
   reelStagger: 70, reelSettle: 300,      // columns drop in one after another, then settle

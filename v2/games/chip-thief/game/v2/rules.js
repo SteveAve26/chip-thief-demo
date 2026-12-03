@@ -47,6 +47,7 @@ export function rules({ P, pub, market, stake, money, assets }) {
     <li><b>${BOX.WAL[2]}</b> (MAJOR): two more gulls join, so three reels are covered on every free spin.</li>
     <li><b>${BOX.RNG[2]}</b> (GRAND): every cash amount collected is multiplied, starting at ×${P.multStart}. Each ring collected raises the multiplier by 1, up to ×${P.multMax}.</li>
     <li>If more than one container opens, all of their features are on together.</li>
+    ${P.crew ? `<li><b>All three features on:</b> each ring collected raises the multiplier by ${P.crew.multStep}, each container that fills after that adds ${P.crew.fillAdd} to it, and it can rise to ×${P.crew.multMax}.</li>` : ''}
     <li>If a container fills during the free spins, its feature switches on and <b>${P.fsAdd} more free spins</b> are added, up to ${P.fsMax} in all.</li></ul>`]);
   S.push(['Maximum win', `<p>The most one game can pay is <b>${P.maxWin.toLocaleString('en-GB')} times the stake</b> (${m(P.maxWin * P.stake)} at this stake). A game that reaches it ends at once.</p>`]);
   S.push(['Return to player', `<p>The theoretical return to player (RTP) of this game is <b>${pub.rtpShown}</b>. This is the average over a very large number of games, not a prediction for any session.</p>

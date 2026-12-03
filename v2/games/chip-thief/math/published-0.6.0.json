@@ -1,0 +1,15 @@
+{
+ "modelVersion": "0.6.0",
+ "status": "modelled by the studio; not certified",
+ "cycles": 8000000028,
+ "seeds": [
+  601,
+  602
+ ],
+ "rtp": 0.960325,
+ "rtpInterval95": 0.000335,
+ "rtpShown": "96.03%",
+ "hitFrequency": 0.3712,
+ "atOrBelowStake": 0.1855,
+ "roundEvery": 121.7
+}

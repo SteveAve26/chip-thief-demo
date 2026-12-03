@@ -68,7 +68,7 @@ export function build(P) {
           const c = g[i]; if (c < FRY) continue;
           const t = c - FRY, v = cash[t][rng() >>> 24], m = st.mult;
           got += v * m; counts[t]++; took++; kill[r] |= 1 << c; st.items[t]++;
-          if (c === RNG && m > 1 && m < P.multMax) st.mult = m + 1;
+          if (c === RNG && m > 1 && m < st.max) st.mult = Math.min(st.max, m + st.step);
           if (rec) collects.push({ id: `${rec.id}.${step}.${r}.${i}`, reel: r, row: i, type: TYPES[t], value: v, mult: m, pay: v * m, countAfter: counts[t] });
         }
       }
@@ -98,6 +98,43 @@ export function build(P) {
     let m = 0, c = 0; while (c < n) { const r = one(); if (!(m >> r & 1)) { m |= 1 << r; c++; } } return m;
   };
 
+  // Feeding Frenzy: the free spins. active: bit mask of the features on at the start. counts: the containers the round
+  // fills. total: coins already won in this cycle; lim: the most the cycle may pay. rr, if given, receives every spin.
+  function frenzy(rng, active, counts, st, total, lim, fsStart, rr) {
+    let left = fsStart, played = 0; st.mult = active & 4 ? P.multStart : 1; st.ways = st.cash = 0;
+    // While all three features are on, the multiplier follows the stronger rules in P.crew (if any).
+    const crew = P.crew, rules = () => { const all = crew && active === 7; st.step = all ? crew.multStep : 1; st.max = all ? crew.multMax : P.multMax; };
+    rules();
+    while (left > 0 && played < P.fsMax && total < lim) {
+      left--; played++;
+      const sp = rr ? { id: `${rr.id}.f${played}`, steps: [], covered: 0 } : null;
+      const c2 = pick(rng, active & 2 ? 3 : 1); if (sp) sp.covered = c2;
+      total += play(rng, active & 1 ? tabs.night : tabs.day, c2, st, counts, lim - total, sp);
+      let added = 0;
+      for (let i = 0; i < 3; i++) if (counts[i] >= need[i]) {
+        counts[i] -= need[i]; left += P.fsAdd; added |= 1 << i;
+        const all = active === 7;                          // a fill counts for the multiplier only if all three were already on
+        if (!(active >> i & 1)) { active |= 1 << i; if (i === 2) st.mult = P.multStart; rules(); }
+        if (all && crew) st.mult = Math.min(st.max, st.mult + crew.fillAdd);
+      }
+      if (sp) { sp.added = added; sp.active = active; sp.left = left; sp.mult = st.mult; sp.countsAfter = Array.from(counts); rr.spins.push(sp); }
+    }
+    st.played = played; st.active = active;
+    return total;
+  }
+
+  // A bought round (P.buy[name]): Feeding Frenzy on its own, with the option's features on from the first spin and the
+  // option's own containers. The player's saved containers are not read or changed; what is left in the round's
+  // containers when it ends is discarded. There is no base spin. Returns coins won, capped at the option's maximum.
+  function bought(rng, name, S, rec) {
+    const o = P.buy.options[name], st = S.st, lim = P.buy.maxWin * P.stake, counts = [...o.start];
+    st.firstWays = st.firstItems = 0;
+    if (rec) rec.round = { id: rec.id, opened: o.features, spins: [] };
+    let total = frenzy(rng, o.features, counts, st, 0, lim, o.fsStart || P.fsStart, rec && rec.round);
+    if (total >= lim) { S.capped++; S.capLost += total - lim; total = lim; }
+    return total;
+  }
+
   // A paid cycle. counts is the player's saved container state for this stake and is updated in place.
   // S collects statistics (simulation); rec, if given, receives the full outcome for presentation.
   function cycle(rng, counts, S, rec) {
@@ -110,23 +147,14 @@ export function build(P) {
     for (let i = 0; i < 3; i++) if (counts[i] >= need[i]) { counts[i] -= need[i]; active |= 1 << i; }
     if (active && total < cap) {
       S.start[active]++; S.rounds++;
-      let left = P.fsStart, played = 0; st.mult = active & 4 ? P.multStart : 1; st.ways = st.cash = 0;
-      if (rec) rec.round = { opened: active, spins: [] };
-      while (left > 0 && played < P.fsMax && total < cap) {
-        left--; played++;
-        const sp = rec ? { id: `${rec.id}.f${played}`, steps: [], covered: 0 } : null;
-        const c2 = pick(rng, active & 2 ? 3 : 1); if (sp) sp.covered = c2;
-        total += play(rng, active & 1 ? tabs.night : tabs.day, c2, st, counts, cap - total, sp);
-        let added = 0;
-        for (let i = 0; i < 3; i++) if (counts[i] >= need[i]) { counts[i] -= need[i]; left += P.fsAdd; added |= 1 << i; if (!(active >> i & 1)) { active |= 1 << i; if (i === 2) st.mult = P.multStart; } }
-        if (sp) { sp.added = added; sp.active = active; sp.left = left; sp.mult = st.mult; sp.countsAfter = Array.from(counts); rec.round.spins.push(sp); }
-      }
-      S.roundWays += st.ways; S.roundCash += st.cash; S.roundSpins += played; S.end[active]++;
+      if (rec) rec.round = { id: rec.id, opened: active, spins: [] };
+      total = frenzy(rng, active, counts, st, total, cap, P.fsStart, rec && rec.round);
+      S.roundWays += st.ways; S.roundCash += st.cash; S.roundSpins += st.played; S.end[st.active]++;
     }
     if (total >= cap) { S.capped++; S.capLost += total - cap; total = cap; }
     return total;
   }
-  const stats = () => ({ st: { mult: 1, ways: 0, cash: 0, firstWays: 0, firstItems: 0, steps: 0, items: [0, 0, 0] }, baseFirstWays: 0, baseWays: 0, baseCash: 0, firstItems: 0,
+  const stats = () => ({ st: { mult: 1, step: 1, max: P.multMax, played: 0, active: 0, ways: 0, cash: 0, firstWays: 0, firstItems: 0, steps: 0, items: [0, 0, 0] }, baseFirstWays: 0, baseWays: 0, baseCash: 0, firstItems: 0,
     roundWays: 0, roundCash: 0, roundSpins: 0, rounds: 0, capped: 0, capLost: 0, tumbles: new Array(10).fill(0), start: new Array(8).fill(0), end: new Array(8).fill(0) });
-  return { cycle, stats, P };
+  return { cycle, bought, stats, P };
 }

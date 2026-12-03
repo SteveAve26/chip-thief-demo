@@ -15,7 +15,7 @@ export function featureRule(type, P) {
   return `Every cash amount collected is multiplied, starting at ×${P.multStart}. Each ring collected adds 1, up to ×${P.multMax}.`;
 }
 export const entranceRule = P => `${P.fsStart} free spins at this stake. Fill a container during the round for ${P.fsAdd} more, up to ${P.fsMax} in all.`;
-export const addedRule = (type, isNew, P) => (isNew ? `${NAME[type]} is now on. ` : '') + `${P.fsAdd} more free spins.`;
+export const addedRule = (type, isNew, P, multAdded = 0) => (isNew ? `${NAME[type]} is now on. ` : '') + `${P.fsAdd} more free spins.` + (multAdded ? ` Multiplier +${multAdded}.` : '');
 export function exitText({ total, stake, capped, money }) {
   const line = total > stake ? `You won ${money(total)}.` : total > 0 ? `${money(total)} returned.` : 'No win this time.';
   return { title: 'Feeding Frenzy is over', line: line + (capped ? ' That is the maximum win.' : ''), celebrate: total > stake };

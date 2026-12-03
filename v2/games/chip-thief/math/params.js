@@ -1,9 +1,9 @@
 // Chip Thief V2 - model parameters (MATH-001). One place for every number the rules use. The game's client config is
 // generated from this file; nothing here is edited in the client. Version and status are part of the record.
 // STATUS: working model under tuning. Not approved, not certified.
-import { SYMBOLS, parts } from './model.js?v=20261202191222';
+import { SYMBOLS, parts } from './model.js?v=20261204025515';
 
-export const VERSION = '0.5.0';
+export const VERSION = '0.7.0';
 
 // Relative weights of the paying symbols and the wild in a cell, before the per-reel adjustments below.
 const BASE = { LOB: 30, FSH: 38, SUN: 46, HUT: 54, DCK: 62, A: 125, K: 125, Q: 135, J: 135, T: 145, WILD: 22 };
@@ -12,7 +12,10 @@ const BASE = { LOB: 30, FSH: 38, SUN: 46, HUT: 54, DCK: 62, A: 125, K: 125, Q: 1
 const SCARCE = { LOB: [1, 0.25], FSH: [2, 0.25], SUN: [0, 0.25], HUT: [1, 0.25], DCK: [2, 0.25], A: [0, 0.2], K: [1, 0.2], Q: [2, 0.2], J: [0, 0.2], T: [1, 0.2] };
 
 export function makeParams(o = {}) {
-  const collect = o.collect || { day: [2.6, 1.3, 0.7], night: [26, 13, 6.5] };       // fries, wallet, ring
+  // Model 0.7.0: the night reels carry a little less loot than in 0.5.0 (26, 13, 6.5), which pays for the stronger
+  // multiplier rules while all three features are on (`crew` below) and keeps the game at 96.00%. 0.6.0 had a
+  // stronger rule (+4 per fill, x100) and 22.95; the owner asked for it to be softened (D-050).
+  const collect = o.collect || { day: [2.6, 1.3, 0.7], night: [24.345, 12.1725, 6.08625] };       // fries, wallet, ring
   const scarce = o.scarce || SCARCE, base = { ...BASE, ...(o.base || {}) };
   const table = (when, reel) => parts(SYMBOLS.map(s => {
     if (s === 'FRY') return collect[when][0]; if (s === 'WAL') return collect[when][1]; if (s === 'RNG') return collect[when][2];
@@ -30,6 +33,15 @@ export function makeParams(o = {}) {
     // cash values in coins with their chances in parts of 256
     cash: o.cash || { FRY: { values: [20, 40, 60, 100], parts: [128, 77, 38, 13] }, WAL: { values: [40, 60, 100, 160, 300], parts: [102, 77, 46, 23, 8] }, RNG: { values: [100, 200, 400, 1000], parts: [118, 87, 38, 13] } },
     need: o.need || [5, 5, 5], fsStart: 8, fsAdd: 4, fsMax: 40, multStart: 3, multMax: 10, maxWin: 5000,
+    // While all three features are on (in the game or in a bought round): +multStep per ring, +fillAdd each time a
+    // container fills, up to multMax. null: the game's ordinary multiplier rules apply throughout.
+    crew: o.crew === undefined ? { multStep: 2, fillAdd: 1, multMax: 50 } : o.crew,
+    // Bought rounds (decisions D-045, D-046). Not offered in Great Britain. features: 1 MINI, 2 MAJOR, 4 GRAND, added.
+    // start: what the round's own containers hold at the first spin. price: stakes. The rules are the game's.
+    buy: o.buy || { maxWin: 10000, options: {
+      standard: { features: 3, start: [2, 3, 0], price: 103 },
+      super: { features: 7, start: [1, 1, 1], price: 416 },
+    } },
     ...(o.extra || {}),
   };
 }

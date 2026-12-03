@@ -3,7 +3,7 @@
 // positions (the rigged gull and the production effects replace these in ANI-002 to ANI-005 and the VFX tasks).
 //
 // Methods only start motion and return; the controller owns all timing.
-import { startPanels, addedRule, exitText } from './transitions.js?v=20261202191222';
+import { startPanels, addedRule, exitText } from './transitions.js?v=20261204025515';
 const NAME = { MINI: 'Midnight Raid', MAJOR: 'The Gull Gang', GRAND: 'The Big Heist' }, MARK = { MINI: '▾', MAJOR: '●', GRAND: '◆' };      // marker shapes as on the containers: chevron, round, diamond
 const TYPES = ['MINI', 'MAJOR', 'GRAND'], BOXART = { MINI: 'CRATE', MAJOR: 'CASE', GRAND: 'SAFE' }, ITEM = { MINI: 'fries', MAJOR: 'wallets', GRAND: 'rings' };
 export const FEATURE = { MINI: 'Midnight Raid: more loot lands', MAJOR: 'The Gull Gang: three reels covered', GRAND: 'The Big Heist: cash multiplied' };
@@ -165,13 +165,15 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
       const moved = free.map(r => { let g = null; if (spare.length) { spare.sort((x, y) => Math.abs(x.dataset.reel - r) - Math.abs(y.dataset.reel - r)); g = spare.shift(); }
         else { g = doc.createElement('div'); g.className = 'gull'; g._k = 'g' + (++gk); $('stage').appendChild(g); } g.dataset.reel = r; return g; });
       spare.forEach(g => g.remove()); gulls = [...keep, ...moved];
-      gulls.forEach(g => { g.classList.remove('air', 'carry'); clearTimeout(g._back); delete g.dataset.away; home(g); }); feature(); sync();
+      // A gull that was still up at a container when the reels he covers are set glides home from there: he stays `away`
+      // until the glide is over, as in flyHome.
+      gulls.forEach(g => { g.classList.remove('air', 'carry'); clearTimeout(g._back); if (g.dataset.away) g._back = setTimeout(() => { delete g.dataset.away; }, Math.max(450, flightMs * pace + 60)); home(g); }); feature(); sync();
     },
     flyToItem(c) {
       // the amount this item pays is shown on it as the gull comes for it (with the multiplier when one applies)
       const el = tiles[c.reel][c.row], tag = doc.createElement('em'); tag.textContent = money(c.value) + (c.mult > 1 ? ` ×${c.mult}` : ''); el.appendChild(tag);
       // he stops above the item and reaches down for it, so the amount shown on it is not under him (QA-006)
-      const r = $('reels'); moveTo(gullFor(c), r.offsetLeft + (c.reel + .5) * cell, r.offsetTop + top(c.reel) + (c.row + .5) * cell - cell * DROP.item - Math.max(0, gullPx - cell * .95) * .5);      // a gull taller than a symbol stops that much higher
+      const r = $('reels'); moveTo(gullFor(c), r.offsetLeft + (c.reel + .5) * cell, Math.max(gullPx / 2 + 1, r.offsetTop + top(c.reel) + (c.row + .5) * cell - cell * DROP.item - Math.max(0, gullPx - cell * .95) * .5));      // a gull taller than a symbol stops that much higher, but never above the stage (the round's information strip is there)
     },
     pickUp(c) { const b = $(c.type); b.dataset.last = money(c.pay); tiles[c.reel][c.row].classList.add('gone'); const g = gullFor(c); g.classList.add('carry');
       if (layer) layer.carry(g._k, `${assets}symbols/128/${CARRIED[c.symbol] || c.symbol}.webp`, c.type === 'MAJOR' ? 'claw' : 'beak');      // fries and the ring in the beak, the wallet in his feet
@@ -182,7 +184,7 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
     flyToContainer(c) { const im = $(c.type).querySelector('img').getBoundingClientRect(), s = $('stage').getBoundingClientRect(), stacked = doc.defaultView.getComputedStyle($('top')).flexDirection === 'column';
       if (stacked) moveTo(gullFor(c), im.right - s.left + gullPx * DROP.side, im.top - s.top + im.height * 0.05 - gullPx * 0.45); else moveTo(gullFor(c), im.left - s.left + im.width / 2, im.top - s.top - gullPx * DROP.far * DROP.above, DROP.far); },
     deposit(c) { const g = gullFor(c); g.classList.remove('carry'); if (layer) layer.carry(g._k, null); },
-    flyHome(c) { const g = gullFor(c); g.classList.remove('air'); home(g); if (layer) { const [x, y] = perchOf(g); layer.fly(g._k, x, y, flightMs * pace, { land: true }); } clearTimeout(g._back); g._back = setTimeout(() => { delete g.dataset.away; }, 360); },      // `away` until he is back on the rail
+    flyHome(c) { const g = gullFor(c); g.classList.remove('air'); home(g); if (layer) { const [x, y] = perchOf(g); layer.fly(g._k, x, y, flightMs * pace, { land: true }); } clearTimeout(g._back); g._back = setTimeout(() => { delete g.dataset.away; }, Math.max(450, flightMs * pace + 60)); },      // `away` until he is back on the rail: the box glides for 320 ms and the drawn gull for the flight time; 360 ms was cleared a frame early when frames ran late
     // ---- feature
     night(on) { if (layer) layer.night(on); doc.body.classList.toggle('night', on); if (!on) { roundNow = null; feature(); } },
     round(r) { if (!r) return; roundNow = { left: r.left, mult: r.mult, active: [...r.active] }; active = [...r.active]; boxes(); feature(); },
@@ -191,7 +193,7 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
       // The words come from transitions.js, which builds them from the model's numbers (ANI-011).
       let h, lines;
       if (kind === 'activation' || kind === 'entrance') { const s = startPanels(d.opened, params)[kind]; h = s.title; lines = s.lines; }
-      else if (kind === 'added') { h = `${d.type} is full`; lines = [addedRule(d.type, d.isNew, params)]; }
+      else if (kind === 'added') { h = `${d.type} is full`; lines = [addedRule(d.type, d.isNew, params, d.multAdded)]; }
       else { const e = exitText({ ...d, money }); h = e.title; lines = [e.line]; }
       // Which features this panel is about: each is shown by its own container (open), its name, its colour and its
       // marker shape, so a feature can be told apart without reading the rule text or relying on colour (UI-006).

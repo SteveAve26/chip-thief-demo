@@ -305,19 +305,19 @@
 <dialog id="rules" aria-labelledby="rulesTitle"><header><img class="logo" alt="Chip Thief" src="../assets/v2/ui/LOGO.webp"><h2 id="rulesTitle">Rules and paytable</h2><button id="rulesClose">Close</button></header><div id="rulesBody"></div></dialog>
 <script type="module">
 // Boot: build the game core, then hand over. Nothing here decides a result or holds money.
-import { sfc32, SYMBOLS } from '../../math/model.js?v=20261202191222';
-import { VERSION, makeParams } from '../../math/params.js?v=20261202191222';
-import { RemoteServer } from './remote.js?v=20261202191222';
-import { Store } from './state.js?v=20261202191222';
-import { makeKeeper } from './persist.js?v=20261202191222';
-import { Controller } from './controller.js?v=20261202191222';
-import { makeStage, money } from './stage.js?v=20261202191222';
-import { rules } from './rules.js?v=20261202191222';
-import { MARKETS, pickMarket, problems } from './market.js?v=20261202191222';
-import { AutoPlay } from './autoplay.js?v=20261202191222';
-import { TIERS, pickTier } from '../../../../studio/web/core/quality.js?v=20261202191222';
-import { AudioManager } from '../../../../studio/web/audio/audio.js?v=20261202191222';
-import { makeSound } from './sound.js?v=20261202191222';
+import { sfc32, SYMBOLS } from '../../math/model.js?v=20261204025515';
+import { VERSION, makeParams } from '../../math/params.js?v=20261204025515';
+import { RemoteServer } from './remote.js?v=20261204025515';
+import { Store } from './state.js?v=20261204025515';
+import { makeKeeper } from './persist.js?v=20261204025515';
+import { Controller } from './controller.js?v=20261204025515';
+import { makeStage, money } from './stage.js?v=20261204025515';
+import { rules } from './rules.js?v=20261204025515';
+import { MARKETS, pickMarket, problems } from './market.js?v=20261204025515';
+import { AutoPlay } from './autoplay.js?v=20261204025515';
+import { TIERS, pickTier } from '../../../../studio/web/core/quality.js?v=20261204025515';
+import { AudioManager } from '../../../../studio/web/audio/audio.js?v=20261204025515';
+import { makeSound } from './sound.js?v=20261204025515';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), P = makeParams();
 // The market profile (market.js). Great Britain unless the operator, or in this demo build a tester, says otherwise.
@@ -334,7 +334,7 @@ if (REMOTE) {
   if (!session) { session = crypto.randomUUID(); try { localStorage.setItem(KEY, session); } catch (e) { /* as above */ } }
   server = new RemoteServer({ base: REMOTE, session, market: MARKET.key });
 } else {
-  const { LocalServer } = await import('./server.js?v=20261202191222');
+  const { LocalServer } = await import('./server.js?v=20261204025515');
   keep = makeKeeper({ area: localStorage, key: 'chip-thief-v2-demo-' + MARKET.key, modelVersion: VERSION });      // each market keeps its own demo balance
   // Review start (?near), demo only: every container begins one short of full, so each feature can be reached and looked
   // at quickly. It is not how a game starts (that is drawn from the model's long-run table) and it is said on the banner.
@@ -357,7 +357,7 @@ const stage = makeStage({ assets: '../assets/v2/', frames, symbols: SYMBOLS, row
 const SET_KEY = 'chipThiefV2Settings', settings = (() => { const d = { sound: true, tier: 'auto', music: 0.8, effects: 1 }; try { return { ...d, ...JSON.parse(localStorage.getItem(SET_KEY) || '{}') }; } catch (e) { return d; } })();
 const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) { /* private window: the choice lasts for this visit */ } };
 const AUTO_TIER = pickTier(), TIER = TIERS[q.get('tier')] ? q.get('tier') : TIERS[settings.tier] ? settings.tier : AUTO_TIER; document.documentElement.dataset.tier = TIER; document.documentElement.dataset.sound = settings.sound ? 'on' : 'off';
-const loadGull = () => q.get('gull') === '2d' ? Promise.resolve(null) : import(q.has('src') ? './gull3d.js' : './gull3d.min.js?v=20261202191222').then(m => m.makeGullLayer({ canvas: $('gulls'), lib: '../../../../studio/library/characters/chip-gull-v3/', packed: false, quality: { maxDpr: TIERS[TIER].maxDpr, antialias: TIER !== 'low', idleHalfRate: TIER === 'low' } })).catch(e => { console.warn('real-time gull not available; using pictures:', e.message); return null; });
+const loadGull = () => q.get('gull') === '2d' ? Promise.resolve(null) : import(q.has('src') ? './gull3d.js' : './gull3d.min.js?v=20261204025515').then(m => m.makeGullLayer({ canvas: $('gulls'), lib: '../../../../studio/library/characters/chip-gull-v3/', packed: false, quality: { maxDpr: TIERS[TIER].maxDpr, antialias: TIER !== 'low', idleHalfRate: TIER === 'low' } })).catch(e => { console.warn('real-time gull not available; using pictures:', e.message); return null; });
 // Sound (AUD-003): the studio's audio manager and the game's cue player. The page's settings are the one record of the
 // player's choice; nothing sounds before the first touch, and the files are fetched after the game can be played.
 const audio = new AudioManager({ storageKey: 'chipThiefV2Audio', defaults: { master: 1, music: 0.8, sfx: 1, ambience: 1 }, outputTrim: 0.75 });      // takes back most of the make-up gain the browser's compressor adds, so the measured file levels are the levels heard
