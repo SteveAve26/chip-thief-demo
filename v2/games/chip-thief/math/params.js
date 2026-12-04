@@ -1,7 +1,7 @@
 // Chip Thief V2 - model parameters (MATH-001). One place for every number the rules use. The game's client config is
 // generated from this file; nothing here is edited in the client. Version and status are part of the record.
 // STATUS: working model under tuning. Not approved, not certified.
-import { SYMBOLS, parts } from './model.js?v=20261204025515';
+import { SYMBOLS, parts } from './model.js?v=20261204054723';
 
 export const VERSION = '0.7.0';
 
@@ -13,7 +13,7 @@ const SCARCE = { LOB: [1, 0.25], FSH: [2, 0.25], SUN: [0, 0.25], HUT: [1, 0.25],
 
 export function makeParams(o = {}) {
   // Model 0.7.0: the night reels carry a little less loot than in 0.5.0 (26, 13, 6.5), which pays for the stronger
-  // multiplier rules while all three features are on (`crew` below) and keeps the game at 96.00%. 0.6.0 had a
+  // multiplier rules while all three features are on (`crew` below). Measured 96.06% over 8 billion games (K-039). 0.6.0 had a
   // stronger rule (+4 per fill, x100) and 22.95; the owner asked for it to be softened (D-050).
   const collect = o.collect || { day: [2.6, 1.3, 0.7], night: [24.345, 12.1725, 6.08625] };       // fries, wallet, ring
   const scarce = o.scarce || SCARCE, base = { ...BASE, ...(o.base || {}) };
