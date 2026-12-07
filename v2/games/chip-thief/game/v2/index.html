@@ -146,7 +146,7 @@
   #app .gull.air { width: calc(var(--gull, 62px) * 1.55); height: calc(var(--gull, 62px) * 1.55); margin: calc(var(--gull, 62px) * -.275); }
   #app .gull.carry::after { left: 35%; top: 74%; width: 42%; height: 42%; }
   .box.bump img { transform: scale(1.04); }
-  #tools:not(:has(#autoBtn)):has(#msg:empty):has(#retry[hidden]) { display: none !important; }      /* the message row takes no room when it has nothing in it */
+  #tools:not(:has(#autoBtn, #buyBtn)):has(#msg:empty):has(#retry[hidden]) { display: none !important; }      /* the message row takes no room when it has nothing in it */
   @media (max-aspect-ratio: 5/4) and (max-height: 720px) {
     #app { gap: 4px; padding-top: 4px; } #tag { font-size: 9px; padding: 1px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #top .box { padding: 1px 3px 3px; } #top .box img { height: 40px; } #top .box .n { font-size: 11px; }
@@ -223,16 +223,24 @@
   #autoBox::backdrop { background: rgba(3, 6, 14, .72); } #autoBox h2 { margin: 0 0 8px; font-size: 17px; color: var(--gold); } #autoBox p { margin: 6px 0; font-size: 13px; line-height: 1.4; }
   #autoBox label { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 8px 0; font-size: 14px; } #autoBox select { font: inherit; min-height: 44px; min-width: 120px; background: #23314f; color: var(--ivory); border: 1px solid var(--gold); border-radius: 8px; padding: 0 8px; }
   #autoBox .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; } #autoBox button { min-height: 44px; min-width: 88px; border-radius: 10px; border: 1.5px solid var(--gold); background: #23314f; color: var(--ivory); font: 700 14px/1 inherit; } #autoStart { background: #a11a2a !important; }
+  /* ---- Bought rounds (BUY-005): built only in markets whose profile offers them; Great Britain's does not. */
+  #tools #buyBtn { min-width: 84px; height: 44px; border: 0 solid transparent; border-image: url(../assets/v2/ui/PLATE.webp) 54 fill / 13px / 3px stretch; background: none; color: #f2d58a; font: 400 16px/1 "Abril Fatface", Georgia, serif; letter-spacing: 1.2px; padding: 0 16px; margin-right: 10px; text-shadow: 0 1px 2px #000; } #tools #buyBtn:not(:disabled):active { transform: scale(.96); } #buyBox [hidden] { display: none !important; } #tools #buyBtn:disabled { filter: grayscale(.6) brightness(.68); }
+  #buyBox { border: 2px solid var(--gold); border-radius: 14px; background: #0b1630; color: var(--ivory); padding: 14px 16px; width: min(440px, 94vw); max-height: 92vh; overflow-y: auto; }
+  #buyBox h2 { margin: 0 0 4px; font-size: 18px; color: var(--gold); } #buyBox p { margin: 5px 0; font-size: 13px; line-height: 1.4; } #buyBox .opt { border-top: 1px solid rgba(216, 180, 106, .5); padding: 10px 0 8px; } #buyBox .opt h3 { margin: 0 0 2px; font-size: 16px; color: var(--ivory); }
+  #buyBox .feats { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 4px 0; font-size: 13px; font-weight: 700; } #buyBox .fig { font-variant-numeric: tabular-nums; opacity: .9; } #buyBox .why { color: #ffb4a8; font-weight: 700; }
+  #buyBox .price { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 6px; } #buyBox .price b { font-size: 20px; font-variant-numeric: tabular-nums; }
+  #buyBox button { min-height: 44px; min-width: 96px; border-radius: 10px; border: 1.5px solid var(--gold); background: #23314f; color: var(--ivory); font: 700 14px/1 inherit; padding: 0 14px; } #buyBox button[data-buy], #buyYes { background: #a11a2a !important; } #buyBox button:disabled { filter: grayscale(.7) brightness(.6); }
+  #buyBox .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 12px; } #buyAsk b { font-size: 22px; display: block; margin: 6px 0; font-variant-numeric: tabular-nums; } #buyBox button:focus-visible, #buyBtn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   #demoMarket { margin-top: 16px; padding-top: 10px; border-top: 1px dashed rgba(216, 180, 106, .6); font-size: 13px; } #demoMarket button { min-height: 44px; margin: 6px 8px 0 0; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--gold); background: #23314f; color: var(--ivory); font: 700 13px/1 inherit; } #demoMarket button[aria-pressed="true"] { background: #5a3d00; }
   /* ---- Interface art (AST-011): rendered plates, bars and buttons in the materials of the reel frame, and the display
      typeface. No plain boxes: panels are a navy enamel plate with a gold rim, control bars are walnut with a gold rim, both
      stretched as nine-slice borders drawn inside the element (so sizes and layouts do not change). Containers stand free
      with a name plate under each. Lettering: Abril Fatface (SIL OFL 1.1, assets/v2/fonts/OFL.txt). */
   @font-face { font-family: "Abril Fatface"; src: url(../assets/v2/fonts/AbrilFatface-Regular.ttf) format("truetype"); font-display: swap; }
-  #note h2, #rules header h2, #rulesBody h3, #fMode, #info h3, #autoBox h2 { font-family: "Abril Fatface", Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: .6px; }
-  #app #feature, #app #note, #app #info .panel, #app #msg:not(:empty), #rules, #autoBox { background: none !important; border-width: 0 !important; border-style: solid !important; border-color: transparent !important; border-radius: 0; border-image: url(../assets/v2/ui/PLATE.webp) 54 fill / 13px / 3px stretch; }
+  #note h2, #rules header h2, #rulesBody h3, #fMode, #info h3, #autoBox h2, #buyBox h2, #buyBox h3 { font-family: "Abril Fatface", Georgia, "Times New Roman", serif; font-weight: 400; letter-spacing: .6px; }
+  #app #feature, #app #note, #app #info .panel, #app #msg:not(:empty), #rules, #autoBox, #buyBox { background: none !important; border-width: 0 !important; border-style: solid !important; border-color: transparent !important; border-radius: 0; border-image: url(../assets/v2/ui/PLATE.webp) 54 fill / 13px / 3px stretch; }
   #app #bar, #app #bar2, #app #status { background: none !important; border-width: 0 !important; border-style: solid !important; border-color: transparent !important; border-radius: 0; border-image: url(../assets/v2/ui/BAR.webp) 54 fill / 13px / 3px stretch; }
-  #rules, #autoBox { border-image-width: 20px; border-image-outset: 6px; overflow: visible; } #rules header { background: none; border-bottom: 1px solid rgba(216, 180, 106, .5); } #rules::backdrop, #autoBox::backdrop { background: rgba(3, 6, 14, .78); }
+  #rules, #autoBox, #buyBox { border-image-width: 20px; border-image-outset: 6px; } #rules, #autoBox { overflow: visible; } #rules header { background: none; border-bottom: 1px solid rgba(216, 180, 106, .5); } #rules::backdrop, #autoBox::backdrop, #buyBox::backdrop { background: rgba(3, 6, 14, .78); }
   #rules, #settings { display: none; flex-direction: column; } #rules[open], #settings[open] { display: flex; } #rulesBody { overflow-y: auto; min-height: 0; }
   #app .box, #app .box.open { background: none !important; border: 0 !important; box-shadow: none !important; }
   #app .box img { object-fit: cover; object-position: 0 0; aspect-ratio: 4 / 3; }      /* one state of the nine in the sheet; stage.js sets the real shape and slides it */
@@ -305,19 +313,20 @@
 <dialog id="rules" aria-labelledby="rulesTitle"><header><img class="logo" alt="Chip Thief" src="../assets/v2/ui/LOGO.webp"><h2 id="rulesTitle">Rules and paytable</h2><button id="rulesClose">Close</button></header><div id="rulesBody"></div></dialog>
 <script type="module">
 // Boot: build the game core, then hand over. Nothing here decides a result or holds money.
-import { sfc32, SYMBOLS } from '../../math/model.js?v=20261207053402';
-import { VERSION, makeParams } from '../../math/params.js?v=20261207053402';
-import { RemoteServer } from './remote.js?v=20261207053402';
-import { Store } from './state.js?v=20261207053402';
-import { makeKeeper } from './persist.js?v=20261207053402';
-import { Controller } from './controller.js?v=20261207053402';
-import { makeStage, money } from './stage.js?v=20261207053402';
-import { rules } from './rules.js?v=20261207053402';
-import { MARKETS, pickMarket, problems } from './market.js?v=20261207053402';
-import { AutoPlay } from './autoplay.js?v=20261207053402';
-import { TIERS, pickTier } from '../../../../studio/web/core/quality.js?v=20261207053402';
-import { AudioManager } from '../../../../studio/web/audio/audio.js?v=20261207053402';
-import { makeSound } from './sound.js?v=20261207053402';
+import { sfc32, SYMBOLS } from '../../math/model.js?v=20261207160311';
+import { VERSION, makeParams } from '../../math/params.js?v=20261207160311';
+import { RemoteServer } from './remote.js?v=20261207160311';
+import { Store } from './state.js?v=20261207160311';
+import { makeKeeper } from './persist.js?v=20261207160311';
+import { Controller } from './controller.js?v=20261207160311';
+import { makeStage, money } from './stage.js?v=20261207160311';
+import { rules } from './rules.js?v=20261207160311';
+import { countWords, BUY_NAME } from './transitions.js?v=20261207160311';
+import { MARKETS, pickMarket, problems } from './market.js?v=20261207160311';
+import { AutoPlay } from './autoplay.js?v=20261207160311';
+import { TIERS, pickTier } from '../../../../studio/web/core/quality.js?v=20261207160311';
+import { AudioManager } from '../../../../studio/web/audio/audio.js?v=20261207160311';
+import { makeSound } from './sound.js?v=20261207160311';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), P = makeParams();
 // The market profile (market.js). Great Britain unless the operator, or in this demo build a tester, says otherwise.
@@ -334,7 +343,7 @@ if (REMOTE) {
   if (!session) { session = crypto.randomUUID(); try { localStorage.setItem(KEY, session); } catch (e) { /* as above */ } }
   server = new RemoteServer({ base: REMOTE, session, market: MARKET.key });
 } else {
-  const { LocalServer } = await import('./server.js?v=20261207053402');
+  const { LocalServer } = await import('./server.js?v=20261207160311');
   keep = makeKeeper({ area: localStorage, key: 'chip-thief-v2-demo-' + MARKET.key, modelVersion: VERSION });      // each market keeps its own demo balance
   // Review start (?near), demo only: every container begins one short of full, so each feature can be reached and looked
   // at quickly. It is not how a game starts (that is drawn from the model's long-run table) and it is said on the banner.
@@ -344,7 +353,7 @@ if (REMOTE) {
   if (q.has('fresh') || NEAR) keep.clear();
   loaded = keep.load();
   const secure = () => { const a = new Uint32Array(1); return () => (crypto.getRandomValues(a), a[0]); };
-  server = new LocalServer({ random: q.get('seed') ? sfc32(+q.get('seed')) : secure(), startStates, balance: MARKET.demoBalance, stakes: MARKET.stakes, saved: loaded.state, onSave: keep.save });
+  server = new LocalServer({ random: q.get('seed') ? sfc32(+q.get('seed')) : secure(), startStates, balance: MARKET.demoBalance, stakes: MARKET.stakes, saved: loaded.state, onSave: keep.save, buy: MARKET.bonusBuy ? MARKET.bonusBuy.options : null });
 }
 const store = new Store({ server, market: MARKET });
 const stage = makeStage({ assets: '../assets/v2/', frames, symbols: SYMBOLS, rows: P.rows, need: P.need, params: P });
@@ -357,7 +366,7 @@ const stage = makeStage({ assets: '../assets/v2/', frames, symbols: SYMBOLS, row
 const SET_KEY = 'chipThiefV2Settings', settings = (() => { const d = { sound: true, tier: 'auto', music: 0.8, effects: 1 }; try { return { ...d, ...JSON.parse(localStorage.getItem(SET_KEY) || '{}') }; } catch (e) { return d; } })();
 const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) { /* private window: the choice lasts for this visit */ } };
 const AUTO_TIER = pickTier(), TIER = TIERS[q.get('tier')] ? q.get('tier') : TIERS[settings.tier] ? settings.tier : AUTO_TIER; document.documentElement.dataset.tier = TIER; document.documentElement.dataset.sound = settings.sound ? 'on' : 'off';
-const loadGull = () => q.get('gull') === '2d' ? Promise.resolve(null) : import(q.has('src') ? './gull3d.js' : './gull3d.min.js?v=20261207053402').then(m => m.makeGullLayer({ canvas: $('gulls'), lib: '../../../../studio/library/characters/chip-gull-v3/', packed: false, quality: { maxDpr: TIERS[TIER].maxDpr, antialias: TIER !== 'low', idleHalfRate: TIER === 'low' } })).catch(e => { console.warn('real-time gull not available; using pictures:', e.message); return null; });
+const loadGull = () => q.get('gull') === '2d' ? Promise.resolve(null) : import(q.has('src') ? './gull3d.js' : './gull3d.min.js?v=20261207160311').then(m => m.makeGullLayer({ canvas: $('gulls'), lib: '../../../../studio/library/characters/chip-gull-v3/', packed: false, quality: { maxDpr: TIERS[TIER].maxDpr, antialias: TIER !== 'low', idleHalfRate: TIER === 'low' } })).catch(e => { console.warn('real-time gull not available; using pictures:', e.message); return null; });
 // Sound (AUD-003): the studio's audio manager and the game's cue player. The page's settings are the one record of the
 // player's choice; nothing sounds before the first touch, and the files are fetched after the game can be played.
 const audio = new AudioManager({ storageKey: 'chipThiefV2Audio', defaults: { master: 1, music: 0.8, sfx: 1, ambience: 1 }, outputTrim: 0.75 });      // takes back most of the make-up gain the browser's compressor adds, so the measured file levels are the levels heard
@@ -390,7 +399,7 @@ $('soundBtn').onclick = () => { settings.sound = !settings.sound; saveSettings()
 $('musicLev').oninput = e => { settings.music = e.target.value / 100; saveSettings(); sound.setLevels({ music: settings.music }); };
 $('fxLev').oninput = e => { settings.effects = e.target.value / 100; saveSettings(); sound.setLevels({ effects: settings.effects }); }; $('fxLev').onchange = () => sound.ui('ui-stake');      // a tick to judge the level by
 // Music drops under any panel that has to be read, and comes back after it. Panels opening and closing turn a page.
-const panels = () => sound.duck($('rules').open || $('settings').open || $('note').classList.contains('on'));
+const panels = () => sound.duck($('rules').open || $('settings').open || !!($('buyBox') && $('buyBox').open) || $('note').classList.contains('on'));
 for (const d of [$('rules'), $('settings')]) { new MutationObserver(() => { panels(); sound.ui('ui-panel'); }).observe(d, { attributes: true, attributeFilter: ['open'] }); }
 new MutationObserver(panels).observe($('note'), { attributes: true, attributeFilter: ['class'] });
 $('tierSet').addEventListener('change', e => { if (e.target.name === 'tier') { settings.tier = e.target.value; saveSettings(); } });
@@ -401,6 +410,7 @@ const say = t => { $('msg').textContent = t || ''; };
 function controls() {
   const v = store.view(), i = MARKET.stakes.indexOf(v.stake), idle = v.state === 'idle' && !(auto && auto.running); $('spin').disabled = !v.canSpin || !!(auto && auto.running);
   $('stakeDown').disabled = !idle || i <= 0; $('stakeUp').disabled = !idle || i >= MARKET.stakes.length - 1;
+  if ($('buyBtn')) $('buyBtn').disabled = !idle;
   $('retry').hidden = v.state !== 'error'; if (v.state === 'error') say(v.error.message);
   stage.tick(v.sessionMs);                               // session time runs on, whatever is being shown
   if (v.waitMs > 0) { clearTimeout(controls.due); controls.due = setTimeout(controls, v.waitMs + 4); }      // the button comes back the moment the shortest game cycle has passed, not at the next quarter second
@@ -460,6 +470,37 @@ if (MARKET.autoplay) {
   $('autoCount').onchange = ready; $('autoLoss').onchange = ready; $('autoCancel').onclick = () => $('autoBox').close();
   $('autoBtn').onclick = () => { if (auto.running) auto.stop(); else if (store.view().state === 'idle') { ready(); $('autoBox').showModal(); } };
   $('autoStart').onclick = async () => { $('autoBox').close(); const why = await auto.start({ count: +$('autoCount').value, lossLimit: +$('autoLoss').value, winLimit: +$('autoWin').value }); say(END[why] || 'Auto-spin stopped.'); };
+}
+
+// ---- Bought rounds: built only when the market's profile offers them and the game server lists them. In Great Britain
+// none of this exists on the page. Every figure shown comes from the server's list (price, containers, maximum) or the
+// published measurements (return); the price is shown in money and confirmed before the request is sent.
+if (MARKET.bonusBuy && view.buyOptions) {
+  const BUYN = BUY_NAME, FEATN = { MINI: '\u25BE Midnight Raid', MAJOR: '\u25CF The Gull Gang', GRAND: '\u25C6 The Big Heist' };
+  const WHYB = { insufficient: 'Your balance is lower than this price.', wait: 'Available in a moment.', busy: 'Available when the game in progress has finished.', option: 'Not available.' };
+  document.body.insertAdjacentHTML('beforeend', `<dialog id="buyBox" aria-labelledby="buyTitle"><h2 id="buyTitle">Buy a round</h2><div id="buyList"></div>
+    <div id="buyConfirm" hidden><p id="buyAsk"></p><div class="row"><button id="buyBack">Back</button><button id="buyYes">Confirm</button></div></div>
+    <div class="row" id="buyFoot"><button id="buyCancel">Close</button></div></dialog>`);
+  $('tools').insertAdjacentHTML('afterbegin', '<button id="buyBtn" aria-haspopup="dialog">BUY</button>');
+  let chosen = null;
+  const list = () => { const v = store.view(); chosen = null; $('buyConfirm').hidden = true; $('buyList').hidden = false; $('buyFoot').hidden = false;
+    $('buyList').innerHTML = `<p>Pay for a Feeding Frenzy round directly, at your stake of <b>${money(v.stake)}</b>. A bought round has no spin before it and plays on containers of its own: the ones you have filled are kept and return afterwards.</p>` + v.buyOptions.map(o => { const pub = published.buy && published.buy[o.name];
+      return `<section class="opt" data-opt="${o.name}"><h3>${BUYN[o.name] || o.name}</h3><div class="feats">${o.features.map(t => `<span>${FEATN[t]}</span>`).join('')}</div>
+        <p>${P.fsStart} free spins with ${o.features.length === 3 ? 'all three features' : 'these features'} on from the first spin. Its containers start with ${countWords(o.countsAtStart)}.</p>
+        <p class="fig">${pub ? `Return to player ${pub.rtpShown} · ` : ''}Maximum win ${money(o.maxWin)}</p>
+        <div class="price"><span>Price (${o.priceStakes} × stake)<br><b>${money(o.price)}</b></span><button data-buy="${o.name}" ${o.refusal ? 'disabled' : ''}>Buy</button></div>${o.refusal ? `<p class="why">${WHYB[o.refusal] || ''}</p>` : ''}</section>`; }).join(''); };
+  const ask = name => { const v = store.view(), o = v.buyOptions.find(x => x.name === name); if (!o || o.refusal) return list(); chosen = name; $('buyList').hidden = true; $('buyFoot').hidden = true; $('buyConfirm').hidden = false;
+    $('buyAsk').innerHTML = `Buy the ${BUYN[name] || name} for<b>${money(o.price)}</b>This is ${o.priceStakes} times your stake of ${money(v.stake)}. It is taken from your balance when you confirm, and the result of the round is decided at that moment.`; $('buyYes').focus(); };
+  async function buyRound(name) {
+    say(''); const r = await store.buy(name);
+    if (!r.ok) { if (r.reason !== 'network') say(WHYB[r.reason] || ''); if (r.reason !== 'busy') sound.ui('ui-refused'); controls(); return r; }
+    sound.ui('ui-tap'); await ctrl.play(); if (keep.failed) say('This browser is not saving progress, so a reload will start the demo again.'); return r;
+  }
+  $('buyBtn').onclick = () => { if (store.view().state !== 'idle' || (auto && auto.running)) return; list(); $('buyBox').showModal(); };
+  $('buyList').addEventListener('click', e => { const n = e.target.dataset && e.target.dataset.buy; if (n) ask(n); });
+  $('buyBack').onclick = list; $('buyCancel').onclick = () => $('buyBox').close(); $('buyBox').addEventListener('click', e => { if (e.target === $('buyBox')) $('buyBox').close(); });
+  $('buyYes').onclick = () => { const n = chosen; $('buyBox').close(); if (n) buyRound(n); };
+  if (q.has('test')) window.__buy = buyRound;
 }
 
 $('retry').onclick = async () => { say(''); const r = await store.retry(); if (r.ok) await ctrl.play(); };

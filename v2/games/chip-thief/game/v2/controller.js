@@ -15,7 +15,7 @@
 // What may overlap and what may not (ANIMATION_SPECIFICATION 6.1) is written in FORBID and enforced: starting an
 // activity while one it may not overlap is running is recorded as a violation (and throws when `strict`).
 
-import { TRANSITIONS, ADDED, kindFor } from './transitions.js?v=20261207053402';      // how long each bonus transition is shown (ANI-011)
+import { TRANSITIONS, ADDED, BOUGHT, kindFor } from './transitions.js?v=20261207160311';      // how long each bonus transition is shown (ANI-011)
 
 export const T = {                       // milliseconds. Each is the time a viewer needs to read that event, no more.
   reelStagger: 70, reelSettle: 300,      // columns drop in one after another, then settle
@@ -68,15 +68,20 @@ export class Controller {
   // The figures on screen. `win` is what has been shown so far; balance follows it. Both are bounded by the store's values.
   ui() {
     const v = this.P.view(), inCycle = v.cycleId !== null;
-    const figures = { win: this.win, balance: inCycle ? v.balance - v.win + this.win : v.balance, stake: v.stake, net: inCycle ? v.net - v.win + this.win : v.net, sessionMs: v.sessionMs, returnedOnly: this.win > 0 && this.win <= this.lastStake };
+    const figures = { win: this.win, balance: inCycle ? v.balance - v.win + this.win : v.balance, stake: v.stake, net: inCycle ? v.net - v.win + this.win : v.net, sessionMs: v.sessionMs, returnedOnly: this.win > 0 && this.win <= this.cost() };
     this.note('ui', { win: figures.win, balance: figures.balance }); this.stage.figures(figures); return figures;
   }
+
+  // What the game being shown cost: a bought round's price, otherwise the stake. Every "is this a win" test uses it,
+  // so a bought round that returns less than its price is never marked as a win.
+  cost() { return this.paid || this.lastStake; }
 
   // ---- one cycle -----------------------------------------------------------------------------------------------------
   // Plays from wherever the store's cursor is to the end of the cycle. Safe to call when nothing is showing.
   async play() {
     if (this.playing) return; this.playing = true; this.cutting = false; this.final = null; this.sawRound = false;
-    const P = this.P, start = P.view(); this.lastStake = start.stake;
+    const P = this.P, start = P.view(); this.lastStake = start.stake; this.paid = start.cycleId !== null ? start.paid : null;
+    if (start.bought) { this.tierShown = 0; if (!this.baseCovered) this.baseCovered = [2]; }
     try {
       const cur = P.current();
       if (cur) { this.win = start.win; if (start.baseCovered) this.baseCovered = [...start.baseCovered]; if (start.round) this.roundTypes = new Set(start.round.active);      // resumed after a reload: the base step that would have told us was shown before it
@@ -115,12 +120,15 @@ export class Controller {
       await this.homing;
       // Two of the six transitions, one after the other: the activation of what opened (its own for one container, the
       // combined one for two or three), then the Feeding Frenzy entrance, during which day turns to night.
-      const kind = kindFor(u.opened), actMs = TRANSITIONS[kind].ms || TRANSITIONS[kind].msFor(u.opened);
+      // A bought round opens with its own panel in place of the activation: what was bought, and that it has its own containers.
+      const kind = u.bought ? 'bought' : kindFor(u.opened), actMs = u.bought ? BOUGHT.ms : TRANSITIONS[kind].ms || TRANSITIONS[kind].msFor(u.opened);
       await this.run('transition', { to: 'round', opened: u.opened, which: kind }, async () => {
         this.cue('audio', 'container-open', { types: u.opened }); this.cue('audio', 'feature-start'); this.cue('effect', 'container-open', { types: u.opened });
-        this.roundTypes = new Set(u.opened); S.opening(u.opened); S.panel('activation', { opened: u.opened }); await this.wait(actMs);
-        S.night(true); this.cue('audio', 'ambience', { to: 'night' }); S.panel('entrance', { opened: u.opened });
-        S.counts(v.counts, v.round.active); this.note('count', { counts: [...v.counts], why: 'round start' }); S.round(v.round); await this.wait(TRANSITIONS.entrance.ms); S.panel(null);
+        this.roundTypes = new Set(u.opened);
+        if (u.bought) { S.night(true); S.counts(v.counts, v.round.active); this.note('count', { counts: [...v.counts], why: 'bought round start' }); S.round(v.round); }      // the round's own containers are on screen before the panel names them
+        S.opening(u.opened); S.panel(u.bought ? 'bought' : 'activation', { opened: u.opened, bought: u.bought, counts: [...v.counts] }); await this.wait(actMs);
+        S.night(true); this.cue('audio', 'ambience', { to: 'night' }); if (!u.bought) S.panel('entrance', { opened: u.opened });      // a bought round's panel already states the free spins
+        S.counts(v.counts, v.round.active); this.note('count', { counts: [...v.counts], why: 'round start' }); S.round(v.round); await this.wait(u.bought ? BOUGHT.hold : TRANSITIONS.entrance.ms); S.panel(null);
       });
     } else if (u.kind === 'spinStart') { this.note('spinStart', { spin: u.spinIndex, left: v.round.left, mult: v.round.mult }); S.round(v.round, u.spinIndex); }
     else if (u.kind === 'spinEnd') {
@@ -132,8 +140,8 @@ export class Controller {
       await this.homing;
       await this.run('transition', { to: 'day', roundWin: u.roundWin }, async () => {
         S.night(false); this.cue('audio', 'feature-end'); this.cue('audio', 'ambience', { to: 'day' });
-        if (v.win > this.lastStake) this.cue('audio', 'round-total', { tier: tierOf(v.win, this.lastStake), win: v.win, stake: this.lastStake });
-        S.panel('end', { total: v.win, stake: this.lastStake, capped: v.capped, types: [...this.roundTypes] }); await this.wait(TRANSITIONS.exit.ms); S.panel(null);
+        if (v.win > this.cost()) this.cue('audio', 'round-total', { tier: tierOf(v.win, this.lastStake), win: v.win, stake: this.lastStake });
+        S.panel('end', { total: v.win, stake: this.cost(), capped: v.capped, types: [...this.roundTypes] }); await this.wait(TRANSITIONS.exit.ms); S.panel(null);
       });
     }
   }
@@ -142,7 +150,7 @@ export class Controller {
   // stake gets past the first line (RTS 14F). `always`: a symbol win is marked each time; loot only when the shown
   // winnings first pass the stake or reach a higher band.
   markWin(always) {
-    if (!(this.win > this.lastStake)) return false;
+    if (!(this.win > this.cost())) return false;
     const tier = tierOf(this.win, this.lastStake), up = TIER_RANK[tier] > (this.tierShown || 0); this.tierShown = Math.max(this.tierShown || 0, TIER_RANK[tier]);
     if (always || up) this.cue('audio', 'win', { tier, win: this.win, stake: this.lastStake });
     return true;

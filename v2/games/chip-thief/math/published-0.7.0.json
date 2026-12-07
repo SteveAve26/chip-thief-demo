@@ -11,5 +11,21 @@
  "rtpShown": "96.06%",
  "hitFrequency": 0.3712,
  "atOrBelowStake": 0.1855,
- "roundEvery": 119.6
+ "roundEvery": 119.6,
+ "buy": {
+  "standard": {
+   "priceStakes": 112,
+   "rounds": 20000000,
+   "rtp": 0.964327,
+   "rtpInterval95": 0.000701,
+   "rtpShown": "96.43%"
+  },
+  "super": {
+   "priceStakes": 352,
+   "rounds": 20000000,
+   "rtp": 0.962882,
+   "rtpInterval95": 0.000676,
+   "rtpShown": "96.29%"
+  }
+ }
 }

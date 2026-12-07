@@ -3,7 +3,7 @@
 // positions (the rigged gull and the production effects replace these in ANI-002 to ANI-005 and the VFX tasks).
 //
 // Methods only start motion and return; the controller owns all timing.
-import { startPanels, addedRule, exitText } from './transitions.js?v=20261207053402';
+import { startPanels, boughtPanel, addedRule, exitText } from './transitions.js?v=20261207160311';
 const NAME = { MINI: 'Midnight Raid', MAJOR: 'The Gull Gang', GRAND: 'The Big Heist' }, MARK = { MINI: '▾', MAJOR: '●', GRAND: '◆' };      // marker shapes as on the containers: chevron, round, diamond
 const TYPES = ['MINI', 'MAJOR', 'GRAND'], BOXART = { MINI: 'CRATE', MAJOR: 'CASE', GRAND: 'SAFE' }, ITEM = { MINI: 'fries', MAJOR: 'wallets', GRAND: 'rings' };
 export const FEATURE = { MINI: 'Midnight Raid: more loot lands', MAJOR: 'The Gull Gang: three reels covered', GRAND: 'The Big Heist: cash multiplied' };
@@ -63,7 +63,7 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
   let fitting = false;
   function feature() {
     const r = roundNow, list = [...covered].sort((a, b) => a - b), hBefore = $('stage').clientHeight;
-    $('feature').dataset.mode = r ? 'round' : 'base'; $('fMode').textContent = r ? 'FEEDING FRENZY' : 'BASE GAME';
+    $('feature').dataset.mode = r ? 'round' : 'base'; $('fMode').textContent = r ? (r.bought ? 'BOUGHT ROUND' : 'FEEDING FRENZY') : 'BASE GAME'; $('feature').dataset.bought = r && r.bought ? r.bought : '';
     $('fSpins').textContent = r ? `Free spins left: ${r.left}` : ''; { const on = $('fOn'); on.textContent = ''; if (r) { r.active.forEach((t, i) => { if (i) on.append(' + '); const b = doc.createElement('b'); b.className = 'feat'; b.dataset.t = t; b.textContent = `${MARK[t]} ${NAME[t]}`; on.appendChild(b); }); on.append(' on'); } }
     $('fMult').textContent = r && r.active.includes('GRAND') ? `Cash ×${r.mult}` : '';
     $('fCover').textContent = list.length ? `Gull${list.length > 1 ? 's cover reels' : ' covers reel'} ${list.map(x => x + 1).join(', ')}` : '';
@@ -187,12 +187,13 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
     flyHome(c) { const g = gullFor(c); g.classList.remove('air'); home(g); if (layer) { const [x, y] = perchOf(g); layer.fly(g._k, x, y, flightMs * pace, { land: true }); } clearTimeout(g._back); g._back = setTimeout(() => { delete g.dataset.away; }, Math.max(450, flightMs * pace + 60)); },      // `away` until he is back on the rail: the box glides for 320 ms and the drawn gull for the flight time; 360 ms was cleared a frame early when frames ran late
     // ---- feature
     night(on) { if (layer) layer.night(on); doc.body.classList.toggle('night', on); if (!on) { roundNow = null; feature(); } },
-    round(r) { if (!r) return; roundNow = { left: r.left, mult: r.mult, active: [...r.active] }; active = [...r.active]; boxes(); feature(); },
+    round(r) { if (!r) return; roundNow = { left: r.left, mult: r.mult, active: [...r.active], bought: r.bought || null }; active = [...r.active]; boxes(); feature(); },
     panel(kind, d) {
       const n = $('note'); if (!kind) { n.classList.remove('on'); return; }
       // The words come from transitions.js, which builds them from the model's numbers (ANI-011).
       let h, lines;
       if (kind === 'activation' || kind === 'entrance') { const s = startPanels(d.opened, params)[kind]; h = s.title; lines = s.lines; }
+      else if (kind === 'bought') { const s = boughtPanel(d.bought, d.opened, d.counts, params); h = s.title; lines = s.lines; }
       else if (kind === 'added') { h = `${d.type} is full`; lines = [addedRule(d.type, d.isNew, params, d.multAdded)]; }
       else { const e = exitText({ ...d, money }); h = e.title; lines = [e.line]; }
       // Which features this panel is about: each is shown by its own container (open), its name, its colour and its

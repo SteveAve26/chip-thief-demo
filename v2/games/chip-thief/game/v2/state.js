@@ -16,11 +16,15 @@
 //   spinStart   a free spin begins (covered reels, spins left, multiplier)
 //   spinEnd     a free spin is over (containers that opened during it, spins left, next multiplier, counts)
 //   roundEnd    the round is over (round total)
+// A bought round (BUY-004) is a cycle with no base spin: its units start at roundStart. Its cost is outcome.price,
+// not the stake, and the containers shown during it are the round's own; the saved ones return with the last unit.
 export const STATES = ['boot', 'idle', 'requesting', 'showing', 'settling', 'error'];
 const TYPES = ['MINI', 'MAJOR', 'GRAND'];
 
 const freeze = o => { if (o && typeof o === 'object' && !Object.isFrozen(o)) { Object.freeze(o); for (const k of Object.keys(o)) freeze(o[k]); } return o; };
 const copy = o => JSON.parse(JSON.stringify(o));
+// What a cycle cost the player: the price of a bought round, otherwise the stake.
+export const costOf = outcome => outcome.bought ? outcome.price : outcome.stake;
 
 // Turn an accepted outcome into the ordered units and the values to display after each one. Pure.
 export function unitsOf(outcome) {
@@ -31,13 +35,13 @@ export function unitsOf(outcome) {
     if (round) round = { ...round, win: Math.min(win, cap) - baseWin };
     snap({ kind: 'step', where, spinIndex, stepIndex: k, last: k === sp.steps.length - 1, covered: sp.covered, step: st });
   });
-  steps(outcome.base, 'base', -1);
+  if (outcome.base) steps(outcome.base, 'base', -1);
   if (outcome.round) {
     const R = outcome.round, n = R.spins.length; baseWin = Math.min(win, cap);
     // spins left when the round opens: what was left after the first spin, plus that spin, minus any it added
     const first = n ? R.spins[0].left + 1 - R.spins[0].added.reduce((a, x) => a + x.spinsAdded, 0) : 0;
-    counts = [...R.countsAtStart]; round = { active: [...R.opened], mult: R.multStart, left: first, spinsDone: 0, win: 0 };
-    snap({ kind: 'roundStart', opened: R.opened });
+    counts = [...R.countsAtStart]; round = { active: [...R.opened], mult: R.multStart, left: first, spinsDone: 0, win: 0, bought: outcome.bought || null };
+    snap({ kind: 'roundStart', opened: R.opened, bought: outcome.bought || null });
     R.spins.forEach((sp, i) => {
       round = { ...round, mult: sp.multAtStart }; snap({ kind: 'spinStart', spinIndex: i, covered: sp.covered });
       steps(sp, 'round', i);
@@ -57,7 +61,7 @@ export class Store {
   constructor({ server, market, clock = () => performance.now(), newId = () => crypto.randomUUID(), retries = 2 }) {
     this.server = server; this.market = market; this.clock = clock; this.newId = newId; this.retries = retries;
     this.s = { state: 'boot', balance: 0, stake: market.defaultStake, counts: {}, modelVersion: null, cycle: null, cursor: -1,
-      error: null, lastStart: -Infinity, sessionStart: clock(), sessionStartBalance: 0, staked: 0, returned: 0 };
+      buy: null, error: null, lastStart: -Infinity, sessionStart: clock(), sessionStartBalance: 0, staked: 0, returned: 0 };
     this.listeners = new Set(); this.applied = new Set();
   }
 
@@ -66,15 +70,19 @@ export class Store {
   // stake, plus the wins shown so far; after the last unit it equals the server's balance exactly.
   view() {
     const s = this.s, c = s.cycle, u = c && s.cursor >= 0 ? c.units[s.cursor].shown : null;
-    const win = c ? (u ? u.win : 0) : 0, balance = c ? c.balanceBefore - c.outcome.stake + win : s.balance;
+    const win = c ? (u ? u.win : 0) : 0, paid = c ? costOf(c.outcome) : s.stake, balance = c ? c.balanceBefore - paid + win : s.balance;
     const counts = c ? (u ? u.counts : c.outcome.countsBefore) : (s.counts[s.stake] || [0, 0, 0]);
     return freeze({
       state: s.state, stake: s.stake, stakes: [...this.market.stakes], balance, win, counts: [...counts], round: u && u.round ? copy(u.round) : null,
       capped: !!(c && c.outcome.capped && s.cursor === c.units.length - 1), error: s.error && { ...s.error },
-      baseCovered: c ? [...c.outcome.base.covered] : null,      // the reel the gull covers in this game's base part: where he stands again after a round
+      baseCovered: c && c.outcome.base ? [...c.outcome.base.covered] : null,      // the reel the gull covers in this game's base part: where he stands again after a round
       cycleId: c ? c.outcome.id : null, unitIndex: s.cursor, unitCount: c ? c.units.length : 0, modelVersion: s.modelVersion,
       // net position and session time for the display the UK requires (RTS 2E, 13C): totals accepted so far, adjusted to what has been shown
       net: (c ? s.returned - c.outcome.total + win : s.returned) - s.staked, sessionMs: Math.max(0, this.clock() - s.sessionStart),
+      // paid: what this cycle cost (a bought round's price, else the stake). bought: the bought round being shown, or null.
+      paid, bought: c ? c.outcome.bought || null : null,
+      // The bought rounds on offer at this stake, each with why it cannot be bought now (null when it can). null: this market has none.
+      buyOptions: s.buy && s.buy[s.stake] ? s.buy[s.stake].map(o => ({ ...copy(o), refusal: this.refusalBuy(o.name) })) : null,
       canSpin: this.refusal(s.stake) === null, waitMs: Math.max(0, s.lastStart + this.market.minCycleMs - this.clock()),
     });
   }
@@ -90,11 +98,12 @@ export class Store {
   async init() {
     const s = this.s, o = await this.server.open();
     s.balance = o.balance; s.counts = o.counts; s.modelVersion = o.modelVersion; s.sessionStartBalance = o.balance;
+    s.buy = this.market.bonusBuy && o.buy ? o.buy : null;      // both the market profile and the server must allow buying
     if (o.pending) {
       // A cycle was accepted but not shown to its end. Its money is already in the balance. Show the final state of
       // everything the player had seen, and resume a round at the next unplayed free spin.
       if (this.market.stakes.includes(o.pending.outcome.stake)) s.stake = o.pending.outcome.stake;      // the unfinished game is shown at the stake it was played at
-      this.accept(o.pending, false); s.sessionStartBalance = o.pending.balanceBefore; s.staked = o.pending.outcome.stake; s.returned = o.pending.outcome.total;
+      this.accept(o.pending, false); s.sessionStartBalance = o.pending.balanceBefore; s.staked = costOf(o.pending.outcome); s.returned = o.pending.outcome.total;
       const c = s.cycle, n = c.outcome.round ? c.outcome.round.spins.length : 0, done = Math.min(o.pending.spinsDone, n);
       if (c.outcome.round && done < n) {
         s.cursor = done === 0 ? c.units.findIndex(u => u.kind === 'roundStart') : c.units.findIndex(u => u.kind === 'spinEnd' && u.spinIndex === done - 1);
@@ -124,6 +133,24 @@ export class Store {
     return null;
   }
 
+  // Why a round cannot be bought now, or null. The same gates as a spin, with the price in place of the stake.
+  refusalBuy(name) {
+    const s = this.s, o = s.buy && s.buy[s.stake] && s.buy[s.stake].find(x => x.name === name);
+    if (!o) return 'option';
+    if (s.state !== 'idle') return 'busy';
+    if (this.clock() - s.lastStart < this.market.minCycleMs) return 'wait';
+    if (o.price > s.balance) return 'insufficient';
+    return null;
+  }
+  // Buy a round at the selected stake. One request, repeated with the same identifier if its answer is lost.
+  async buy(name) {
+    const s = this.s, why = this.refusalBuy(name);
+    if (why) { this.emit({ type: 'refused', reason: why }); return { ok: false, reason: why }; }
+    s.request = { requestId: this.newId(), stake: s.stake, option: name }; s.lastStart = this.clock(); s.state = 'requesting'; s.error = null;
+    this.emit({ type: 'requesting' });
+    return this.send();
+  }
+
   async spin() {
     const s = this.s, why = this.refusal(s.stake);
     if (why) { this.emit({ type: 'refused', reason: why }); return { ok: false, reason: why }; }
@@ -137,7 +164,7 @@ export class Store {
     const s = this.s; let last = null;
     for (let i = 0; i <= this.retries; i++) {
       try {
-        const r = await this.server.spin(s.request);
+        const r = await (s.request.option ? this.server.buy(s.request) : this.server.spin(s.request));
         this.accept(r, true); s.state = 'showing'; this.emit({ type: 'accepted' });
         return { ok: true, cycleId: r.outcome.id };
       } catch (e) {
@@ -146,7 +173,7 @@ export class Store {
       }
     }
     const code = last && last.code || 'network';
-    if (code === 'insufficient' || code === 'stake') {                  // refused before any stake was taken
+    if (code === 'insufficient' || code === 'stake' || code === 'option') {                  // refused before any stake was taken
       s.state = 'idle'; s.request = null; s.lastStart = -Infinity; this.emit({ type: 'refused', reason: code });
       return { ok: false, reason: code };
     }
@@ -162,11 +189,12 @@ export class Store {
   // The single place where a server result enters the store.
   accept(r, countIt) {
     const s = this.s, o = r.outcome;
-    if (r.balanceAfter !== r.balanceBefore - o.stake + o.total) throw new Error('server result does not add up');
+    if (r.balanceAfter !== r.balanceBefore - costOf(o) + o.total) throw new Error('server result does not add up');
+    if (o.bought && !(this.market.bonusBuy && this.market.bonusBuy.options.includes(o.bought))) throw new Error('a bought round is not allowed in this market');
     s.cycle = { requestId: r.requestId, outcome: freeze(copy(o)), balanceBefore: r.balanceBefore, balanceAfter: r.balanceAfter, units: null, reported: r.spinsDone || 0 };
     s.cycle.units = freeze(unitsOf(s.cycle.outcome)); s.cursor = -1; s.request = null;
     s.balance = r.balanceAfter; s.counts[o.stake] = [...o.counts];
-    if (countIt) { s.staked += o.stake; s.returned += o.total; }
+    if (countIt) { s.staked += costOf(o); s.returned += o.total; }
   }
 
   // ---- showing -------------------------------------------------------------------------------------------------------

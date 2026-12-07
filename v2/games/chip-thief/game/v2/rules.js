@@ -4,10 +4,14 @@
 //
 // rules({ P, pub, market, stake, money, assets }) -> HTML string. Pure: no page access.
 
+import { countWords, BUY_NAME } from './transitions.js?v=20261207160311';
+
 const HIGH = ['LOB', 'FSH', 'SUN', 'HUT', 'DCK'], LOW = ['A', 'K', 'Q', 'J', 'T'];
 export const SYMBOL_NAME = { LOB: 'Lobster', FSH: 'Fish supper', SUN: 'Sunglasses', HUT: 'Beach hut', DCK: 'Deckchair', A: 'A', K: 'K', Q: 'Q', J: 'J', T: '10', WILD: 'Wild (no-feeding sign)', FRY: 'Fries', WAL: 'Wallet', RNG: 'Diamond ring' };
 const BOX = { FRY: ['MINI', 'green crate', 'Midnight Raid'], WAL: ['MAJOR', 'blue suitcase', 'The Gull Gang'], RNG: ['GRAND', 'burgundy and gold safe', 'The Big Heist'] };
 const list = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' or ' + a.at(-1) : a[0];
+
+const FEAT = { MINI: 'Midnight Raid', MAJOR: 'The Gull Gang', GRAND: 'The Big Heist' }, TYPE = ['MINI', 'MAJOR', 'GRAND'];
 
 export function rules({ P, pub, market, stake, money, assets }) {
   const coin = stake / P.stake, m = c => money(c * coin), ways = P.rows.reduce((a, b) => a * b, 1), img = s => `<img src="${assets}symbols/256/${s}.webp" alt="" width="40" height="40">`;
@@ -49,7 +53,17 @@ export function rules({ P, pub, market, stake, money, assets }) {
     <li>If more than one container opens, all of their features are on together.</li>
     ${P.crew ? `<li><b>All three features on:</b> each ring collected raises the multiplier by ${P.crew.multStep}, each container that fills after that adds ${P.crew.fillAdd} to it, and it can rise to ×${P.crew.multMax}.</li>` : ''}
     <li>If a container fills during the free spins, its feature switches on and <b>${P.fsAdd} more free spins</b> are added, up to ${P.fsMax} in all.</li></ul>`]);
-  S.push(['Maximum win', `<p>The most one game can pay is <b>${P.maxWin.toLocaleString('en-GB')} times the stake</b> (${m(P.maxWin * P.stake)} at this stake). A game that reaches it ends at once.</p>`]);
+  // Bought rounds: only in a market whose profile offers them, and only with a measured return for each (BUY-005).
+  const offered = market.bonusBuy && pub.buy ? market.bonusBuy.options.filter(n => P.buy.options[n] && pub.buy[n]) : [];
+  if (offered.length) S.push(['Buying a round', `<ul>
+    <li>Press <b>Buy</b> to pay for a Feeding Frenzy round directly. You are shown the price and asked to confirm before anything is taken.</li>
+    <li>The price is a fixed number of stakes. It is taken from your balance when you confirm, and the result of the round is decided at that moment.</li>
+    <li>A bought round has <b>no spin before it</b> and plays on <b>containers of its own</b>. The containers you have filled yourself are not used, are not changed, and are shown again when the round is over. What is left in the round's own containers at the end is not kept.</li>
+    <li>Everything else in a bought round follows the Feeding Frenzy rules above.</li></ul>
+    <table class="cash buy"><thead><tr><th scope="col">Round</th><th scope="col">Features on at the start</th><th scope="col">Its containers start with</th><th scope="col">Price</th><th scope="col">Return to player</th></tr></thead><tbody>${offered.map(n => { const o = P.buy.options[n];
+      return `<tr data-buy="${n}"><th scope="row"><span>${BUY_NAME[n] || n}</span></th><td>${TYPE.filter((_, i) => o.features >> i & 1).map(t => FEAT[t]).join(', ')}</td><td>${countWords(o.start)}</td><td>${o.price} × stake (${m(o.price * P.stake)})</td><td>${pub.buy[n].rtpShown}</td></tr>`; }).join('')}</tbody></table>
+    <p>The most a bought round can pay is <b>${P.buy.maxWin.toLocaleString('en-GB')} times the stake</b> (${m(P.buy.maxWin * P.stake)} at this stake). A round that reaches it ends at once.</p>`]);
+  S.push(['Maximum win', `<p>The most one game can pay is <b>${P.maxWin.toLocaleString('en-GB')} times the stake</b> (${m(P.maxWin * P.stake)} at this stake). A game that reaches it ends at once.${offered.length ? ' A bought round has its own maximum, given under Buying a round.' : ''}</p>`]);
   S.push(['Return to player', `<p>The theoretical return to player (RTP) of this game is <b>${pub.rtpShown}</b>. This is the average over a very large number of games, not a prediction for any session.</p>
     <p>Because containers keep what they hold, a game played when the containers are fuller is worth more on average than one played when they are emptier. The figure above is the long-run average in continued play.</p>`]);
   S.push(['If a game is interrupted', `<ul>
