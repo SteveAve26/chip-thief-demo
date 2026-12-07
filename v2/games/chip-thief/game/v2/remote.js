@@ -11,7 +11,7 @@
 //
 // tools/mock_server.mjs is a stand-in for an operator's game server. A real integration adds what cannot be built
 // or tested here: player authentication, the operator's wallet, a certified RNG, logging and regulatory reporting.
-import { ServerError } from './errors.js?v=20261204054723';
+import { ServerError } from './errors.js?v=20261207053402';
 
 export class RemoteServer {
   constructor({ base, session, market = 'GB', fetchFn = (...a) => fetch(...a), timeoutMs = 8000 }) { Object.assign(this, { base, session, market, fetchFn, timeoutMs }); }

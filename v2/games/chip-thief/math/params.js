@@ -1,7 +1,7 @@
 // Chip Thief V2 - model parameters (MATH-001). One place for every number the rules use. The game's client config is
 // generated from this file; nothing here is edited in the client. Version and status are part of the record.
 // STATUS: working model under tuning. Not approved, not certified.
-import { SYMBOLS, parts } from './model.js?v=20261204054723';
+import { SYMBOLS, parts } from './model.js?v=20261207053402';
 
 export const VERSION = '0.7.0';
 
@@ -39,8 +39,8 @@ export function makeParams(o = {}) {
     // Bought rounds (decisions D-045, D-046). Not offered in Great Britain. features: 1 MINI, 2 MAJOR, 4 GRAND, added.
     // start: what the round's own containers hold at the first spin. price: stakes. The rules are the game's.
     buy: o.buy || { maxWin: 10000, options: {
-      standard: { features: 3, start: [2, 3, 0], price: 103 },
-      super: { features: 7, start: [1, 1, 1], price: 416 },
+      standard: { features: 3, start: [2, 3, 0], price: 112 },
+      super: { features: 7, start: [1, 1, 1], price: 352 },
     } },
     ...(o.extra || {}),
   };
