@@ -15,9 +15,9 @@
 //
 // LocalServer implements this interface on math/engine.js for the demo and for tests. A production build replaces it
 // with a client for the operator's game server; the store (state.js) does not change.
-import { Engine } from '../../math/engine.js?v=20261208153020';
+import { Engine } from '../../math/engine.js?v=20261208221255';
 
-import { ServerError } from './errors.js?v=20261208153020';
+import { ServerError } from './errors.js?v=20261208221255';
 export { ServerError };
 
 export class LocalServer {

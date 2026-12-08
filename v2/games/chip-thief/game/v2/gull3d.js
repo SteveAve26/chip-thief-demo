@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const HEIGHT = 0.9, FLY = 2.7;            // the perched model is 0.9 units tall; the flying model is drawn this much larger so head and body match
 const ease = t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
@@ -36,7 +37,11 @@ export const ACTS = {
 
 // quality: { maxDpr, antialias, idleHalfRate } from the game's quality tier (PERF-005). The low tier draws at a lower
 // resolution without edge smoothing, and at every second frame while every gull is only standing and breathing.
-export async function makeGullLayer({ canvas, lib, packed = false, quality = {} }) {
+// style: '' for the gull as first made; 'look3' for the trial look (index.html?look=3): a cartoon gull modelled clean
+// for that look (lib/look3/, tools/blender/gull3_toy.py) on the same bones, so every movement here is shared; larger head,
+// polished gold sunglasses with violet lenses, an ink outline, a room to mirror, and drawn at a higher resolution.
+export async function makeGullLayer({ canvas, lib, packed = false, quality = {}, style = '' }) {
+  const L3 = style === 'look3', PLUMP = L3 ? [1.18, 0.92] : [1, 1], HEAD = L3 ? 1.45 : 1;
   const Q = { maxDpr: 2, antialias: true, idleHalfRate: false, ...quality };
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: Q.antialias, alpha: true, premultipliedAlpha: true });
   renderer.toneMapping = THREE.NeutralToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.setClearColor(0x000000, 0);
@@ -48,8 +53,13 @@ export async function makeGullLayer({ canvas, lib, packed = false, quality = {} 
   const model = async name => { if (!packed) return loader.loadAsync(lib + name);
     const b64 = (await (await fetch(lib + name + '.json')).json()).base64, bin = atob(b64), buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
     return loader.parseAsync(buf.buffer, lib); };
-  const [perchSrc, flySrc, closedP, closedF] = await Promise.all([model('gull.glb'), model('gull_flying.glb'), tex.loadAsync(lib + 'gull_blink.webp'), tex.loadAsync(lib + 'gull_flying_blink.webp')]);
-  for (const t of [closedP, closedF]) { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; }
+  const sub = L3 ? 'look3/' : '';
+  /* the trial look has its own two models (tools/blender/gull3_toy.py): the same rig, the bird modelled clean from smooth forms and coloured in flat swatches */
+  const [perchSrc, flySrc, closedP, closedF] = await Promise.all([model(sub + 'gull.glb'), model(sub + 'gull_flying.glb'), tex.loadAsync(lib + sub + 'gull_blink.webp'), tex.loadAsync(lib + sub + 'gull_flying_blink.webp')]), openP = null, openF = null;
+  for (const t of [closedP, closedF]) { t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; if (L3) t.anisotropy = 8; }
+  if (L3) { key.color.set('#ffe6c0'); rim.color.set('#ff9ad0'); rim.intensity = 1.5; hemi.intensity = 1.5;
+    /* a studio room to mirror, so the glossy surfaces get the crisp highlights the rendered symbols have */
+    const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55; pm.dispose(); }
   // carried pictures: sent to the graphics chip as soon as they have loaded, not in the frame that first shows them
   const pictures = new Map(), picture = url => { if (!pictures.has(url)) { const t = tex.load(url, x => renderer.initTexture(x)); t.colorSpace = THREE.SRGBColorSpace; pictures.set(url, t); } return pictures.get(url); };
   const q = new THREE.Quaternion(), e = new THREE.Euler(), AXIS = new THREE.Vector3(0, 1, 0);
@@ -60,19 +70,27 @@ export async function makeGullLayer({ canvas, lib, packed = false, quality = {} 
     x.globalCompositeOperation = 'lighter'; x.fillStyle = 'rgba(255,248,220,.95)'; for (const r of [0, Math.PI / 2]) { x.save(); x.translate(64, 64); x.rotate(r); x.beginPath(); x.moveTo(-62, 0); x.quadraticCurveTo(0, -5, 62, 0); x.quadraticCurveTo(0, 5, -62, 0); x.fill(); x.restore(); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 
-  function part(src, closed) {
+  const ink = w => { const m = new THREE.MeshBasicMaterial({ color: '#2a1450', side: THREE.BackSide }); m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = position + normalize(normal) * ${w.toFixed(5)};`).replace('#include <project_vertex>', '#include <project_vertex>' + ' gl_Position.z += 0.005 * gl_Position.w;'); };      /* set back a little, so the line shows round the outside and where one part stands clear of another, not along every fold */ m.customProgramCacheKey = () => 'ink' + w; return m; };
+  const INK_P = ink(0.0075), INK_F = ink(0.0075 / FLY);      /* the flying model is drawn FLY times larger, so its line is that much thinner in its own units */
+  function part(src, closed, recoloured, INK) {
     const root = SkeletonUtils.clone(src.scene), bones = {}; let body = null;
     root.traverse(o => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh && !body) body = o; if (o.isMesh) { o.frustumCulled = false; o.material = o.material.clone(); } });
-    const open = body.material.map; closed.wrapS = open.wrapS; closed.wrapT = open.wrapT;
+    const first = body.material.map, open = recoloured || first; closed.wrapS = open.wrapS = first.wrapS; closed.wrapT = open.wrapT = first.wrapT; body.material.map = open;
+    if (L3) { body.material.roughness = 0.3; open.anisotropy = 8; root.traverse(o => { if (!o.isMesh) return; const m = o.material;
+      if (m.name === 'gull_glasses_frame') { m.color.set('#ffb21a'); m.roughness = 0.22; m.metalness = 1; m.emissive.set('#3a2200'); }      // polished gold, mirroring the room
+      if (m.name === 'gull_glasses_lens') { m.color.set('#3a1cc0'); m.roughness = 0.08; m.emissive.set('#170a58'); } }); }
+    if (L3) { const todo = []; root.traverse(o => { if (o.isMesh) todo.push(o); });      /* the ink line of a cartoon: each part drawn again, a little larger, inside out, in one dark colour */
+      for (const o of todo) { const line = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, INK) : new THREE.Mesh(o.geometry, INK); if (o.isSkinnedMesh) line.bind(o.skeleton, o.bindMatrix); line.frustumCulled = false; line.userData.ink = true; o.add(line); } }
     return { root, bones, body, open, closed, rest: Object.fromEntries(Object.entries(bones).map(([k, b]) => [k, { p: b.position.clone(), q: b.quaternion.clone() }])) };
   }
   // The gang (ANI-006): the same two models with a small difference in plumage tone and size, so three birds do not read as copies.
   const VARIANT = [{ tint: '#ffffff', k: 1 }, { tint: '#efe6d8', k: 0.94 }, { tint: '#dfe6f1', k: 0.97 }];
   // A gull that has left: free what the graphics chip holds for him. Each skeleton owns a bone texture and each mesh a
   // cloned material; the models' geometry and pictures are shared with the other gulls and stay.
-  function drop(b) { scene.remove(b.g); b.g.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); if (o.material) o.material.dispose(); }); birds.delete(b.key); }
+  function drop(b) { scene.remove(b.g); b.g.traverse(o => { if (o.isSkinnedMesh) o.skeleton.dispose(); if (o.material && !o.userData.ink) o.material.dispose(); }); birds.delete(b.key); }
   function makeBird(key, variant = 0) {
-    const g = new THREE.Group(), P = part(perchSrc, closedP), F = part(flySrc, closedF), V = VARIANT[variant % VARIANT.length];
+    const g = new THREE.Group(), P = part(perchSrc, closedP, openP, INK_P), F = part(flySrc, closedF, openF, INK_F), V = VARIANT[variant % VARIANT.length]; P.bones.head.scale.setScalar(HEAD); F.bones.head.scale.setScalar(HEAD);
+    if (L3) { P.bones.neck.scale.set(1.08, 0.8, 1.08); for (const n of ['leg_a', 'leg_b']) P.bones[n].scale.set(1, 0.8, 1); }      /* the trial look's toy proportions: big head, short neck, sturdy legs */
     for (const m of [P.body, F.body]) m.material.color.set(V.tint);
     F.root.scale.setScalar(FLY); for (const n of ['wing_a1', 'wing_b1']) F.bones[n].scale.setScalar(0.85); F.bones.tooth.scale.setScalar(0.001); P.bones.tooth.scale.setScalar(0.001);
     const item = new THREE.Sprite(new THREE.SpriteMaterial({ map: glintTex, transparent: true, depthTest: false })); item.visible = false; item.renderOrder = 10;      // a picture from the start: giving a material its first picture later rebuilds its shader, mid-flight
@@ -96,7 +114,7 @@ export async function makeGullLayer({ canvas, lib, packed = false, quality = {} 
     // perched: breathing, a crouch before take-off, the head following its target, a blink now and then
     const a = b.pose || NONE, breath = Math.sin(b.clock * 1.9) * 0.012, crouch = flying ? 0 : Math.max(b.air, b.squat || 0);
     const yaw = b.yaw + (a.out || 0) * TUNE.out, pitch = b.pitch + (a.pitch || 0) + (a.nod || 0);
-    P.root.scale.set(1 + crouch * 0.9, 1 - crouch * 1.5 + breath, 1 + crouch * 0.9); P.root.position.set(a.sx || 0, a.hopY || 0, 0); P.root.rotation.z = a.lean || 0;
+    P.root.scale.set(PLUMP[0] * (1 + crouch * 0.9), PLUMP[1] * (1 - crouch * 1.5 + breath), PLUMP[0] * (1 + crouch * 0.9)); P.root.position.set(a.sx || 0, a.hopY || 0, 0); P.root.rotation.z = a.lean || 0;
     P.bones.neck.quaternion.copy(P.rest.neck.q).multiply(q.setFromEuler(e.set(pitch * 0.35, yaw * 0.4, (a.roll || 0) * 0.3)));
     P.bones.head.quaternion.copy(P.rest.head.q).multiply(q.setFromEuler(e.set(pitch * 0.45, yaw * 0.6, (a.roll || 0) * 0.7)));
     // face parts: the sunglasses slide and tilt on their own bone; the lower beak opens; the tooth is scaled in
@@ -147,7 +165,7 @@ export async function makeGullLayer({ canvas, lib, packed = false, quality = {} 
   let last = performance.now(), running = true, frames = 0, idleActs = true, slowest = 0, warmMs = 0, skipped = 0, peakTri = 0, peakCalls = 0; const NONE = {};      // slowest: the longest single draw so far, for tests
   function tick(now) {
     if (!running) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; frames++;
-    dark += (darkTo - dark) * (1 - Math.exp(-dt * 3)); hemi.intensity = 2.1 - 0.9 * dark; key.intensity = 2.6 - 1.6 * dark; key.color.set(dark > 0.5 ? '#cfdcff' : '#fff1dc'); rim.intensity = 1.0 + 0.8 * dark;
+    dark += (darkTo - dark) * (1 - Math.exp(-dt * 3)); hemi.intensity = (L3 ? 1.5 : 2.1) - 0.9 * dark; key.intensity = 2.6 - 1.6 * dark; key.color.set(dark > 0.5 ? '#cfdcff' : L3 ? '#ffe6c0' : '#fff1dc'); rim.intensity = (L3 ? 1.5 : 1.0) + 0.8 * dark;
     let busy = false; for (const b of birds.values()) { step(b, now, dt); if (b.move || b.air > 0 || b.act || b.fade) busy = true; }
     if (Q.idleHalfRate && !busy && (frames & 1)) { skipped++; requestAnimationFrame(tick); return; }
     const r0 = performance.now(); renderer.render(scene, camera); const rms = performance.now() - r0; if (rms > slowest) slowest = rms; if (renderer.info.render.triangles > peakTri) peakTri = renderer.info.render.triangles; if (renderer.info.render.calls > peakCalls) peakCalls = renderer.info.render.calls; requestAnimationFrame(tick);
@@ -155,7 +173,7 @@ export async function makeGullLayer({ canvas, lib, packed = false, quality = {} 
   requestAnimationFrame(tick);
 
   return {
-    resize(w, h) { W = w; H = h; renderer.setPixelRatio(Math.min(globalThis.devicePixelRatio || 1, Q.maxDpr)); renderer.setSize(w, h, false); camera.left = 0; camera.right = w; camera.top = h; camera.bottom = 0; camera.updateProjectionMatrix(); },
+    resize(w, h) { W = w; H = h; const dpr = globalThis.devicePixelRatio || 1; renderer.setPixelRatio(L3 && Q.maxDpr >= 1.5 ? Math.min(Math.max(dpr, 2), Q.maxDpr >= 2 ? 3 : 2.5) : Math.min(dpr, Q.maxDpr));      /* trial look: drawn at twice the screen's dots at least and up to 3 (2.5 on the middle tier), so he is as sharp as the pictures beside him; the low tier keeps its limit */ renderer.setSize(w, h, false); camera.left = 0; camera.right = w; camera.top = h; camera.bottom = 0; camera.updateProjectionMatrix(); },
     // Who is on stage, and where each stands. A gull that is already there walks nowhere: he is placed (the controller
     // moves gulls between games while the reels land, and a jump on the rail reads as a hop at this size).
     birds(list) {

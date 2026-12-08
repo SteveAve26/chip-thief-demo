@@ -276,6 +276,28 @@
   #logo { display: none; }
   @media (min-aspect-ratio: 5/4) and (min-height: 501px) { #logo { display: block; width: min(100%, 200px); height: auto; margin: 0 auto; } #top .box img { height: clamp(72px, calc((100vh - 436px) / 3), 176px); } }
   #gulls { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none; display: none; } #app.g3d #gulls { display: block; } #app.g3d .gull { visibility: hidden; }
+  /* The trial look (?look=3, body.look3): the same layout with its own pictures. Its scene is one plate each for day and night, so the old scene's moving pieces are off. */
+  body.look3 #env { background-image: url(../assets/v2/look3/env/day_far_wide.webp); } body.look3 #envN { background-image: url(../assets/v2/look3/env/night_far_wide.webp); } body.look3 .env .glit, body.look3 .env .light { display: none; }
+  @media (max-aspect-ratio: 5/4) { body.look3 #env { background-image: url(../assets/v2/look3/env/day_far_tall.webp); } body.look3 #envN { background-image: url(../assets/v2/look3/env/night_far_tall.webp); } }
+  body.look3 #reels { background: #170a36; } body.look3 #env::after, body.look3 #envN::after { background: none; }      /* the plates are rendered dark already */
+  body.look3 #app #feature, body.look3 #app #note, body.look3 #app #info .panel, body.look3 #app #msg:not(:empty), body.look3 #rules, body.look3 #autoBox, body.look3 #buyBox, body.look3 #app .box .n { border-image-source: url(../assets/v2/look3/ui/PLATE.webp); }
+  /* Bought rounds and auto-spin (never offered in Great Britain: market.js). In this look BUY sits in the lower bar with the stake
+     controls and AUTO sits beside SPIN (the page moves the two buttons there). Word buttons are enamel in a gold rim; red spends or stops. */
+  body.look3 #buyBtn, body.look3 #autoBtn, body.look3 #buyBox button, body.look3 #autoBox button { background: none !important; border: 0 solid transparent; border-radius: 0; border-image: url(../assets/v2/look3/ui/BTN_BLUE.webp) 54 fill / 12px / 2px stretch; color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+  body.look3 #buyBtn, body.look3 #buyBox button[data-buy], body.look3 #buyBox #buyYes, body.look3 #autoBtn[data-on] { border-image-source: url(../assets/v2/look3/ui/BTN_RED.webp); }
+  body.look3 #buyBtn { flex: none; min-width: 68px; height: 44px; padding: 0 12px; margin: 0 0 0 4px; font: 400 15px/1 "Abril Fatface", Georgia, serif; letter-spacing: 1px; } body.look3 #buyBtn:disabled, body.look3 #autoBtn:disabled { filter: grayscale(.6) brightness(.68); }
+  body.look3 #buyBtn:not(:disabled):active, body.look3 #autoBtn:not(:disabled):active { transform: scale(.96); } body.look3 #buyBtn:focus-visible, body.look3 #autoBtn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  @media (max-width: 480px) { body.look3 #app #bar2:has(#buyBtn) { gap: 4px; padding-left: 6px; padding-right: 8px; } body.look3 #app #bar2:has(#buyBtn) .stake { gap: 3px; } body.look3 #app #bar2:has(#buyBtn) .stake > span { min-width: 42px; }
+    body.look3 #app #bar2:has(#buyBtn) .lab { font-size: 9.5px; letter-spacing: 0; white-space: nowrap; } body.look3 #app #bar2:has(#buyBtn) b { font-size: 13px; } body.look3 #buyBtn { min-width: 54px; padding: 0 8px; margin-left: 2px; font-size: 14px; } }      /* a phone: five things share the lower bar */
+  body.look3:not([data-compact]) #bar > div:first-child { grid-column: 1; grid-row: 1; } body.look3:not([data-compact]) #bar #spin { grid-column: 2; grid-row: 1; } body.look3:not([data-compact]) #bar > .r { grid-column: 3; grid-row: 1; }
+  /* the short-phone layout keeps its own grid (win and balance, SPIN, stake): AUTO goes under SPIN and BUY under the stake controls, on a third row */
+  body.look3[data-compact] #bar { grid-template-rows: auto auto auto; } body.look3[data-compact] #bar #autoBtn { grid-area: 3 / 2 / 4 / 3; justify-self: center; margin-top: 3px; }
+  body.look3[data-compact] #bar .stake { grid-area: 1 / 3 / 4 / 4; flex-wrap: wrap; justify-content: center; row-gap: 3px; } body.look3[data-compact] #buyBtn { flex: 0 0 100%; margin: 0; }
+  @media (min-aspect-ratio: 5/4) and (max-height: 500px) { body.look3 #app #bar2:has(#buyBtn) .stake { flex-wrap: wrap; justify-content: center; gap: 3px 2px; } body.look3 #app #bar2:has(#buyBtn) .stake > span { min-width: 38px; } body.look3 #buyBtn { flex: 0 0 86%; margin: 0; } }      /* a phone on its side: the bars are a narrow column */
+  body.look3 #bar #autoBtn { grid-column: 3; grid-row: 1; justify-self: start; align-self: center; order: 4; min-width: 56px; height: 44px; padding: 0 10px; font: 800 11px/1 inherit; white-space: nowrap; }
+  body.look3 #app #bar, body.look3 #app #bar2, body.look3 #app #status { border-image-source: url(../assets/v2/look3/ui/BAR.webp); }
+  body.look3 #app #spin { background-image: url(../assets/v2/look3/ui/SPIN.webp); } body.look3 #app #stakeDown { background-image: url(../assets/v2/look3/ui/MINUS.webp); } body.look3 #app #stakeUp { background-image: url(../assets/v2/look3/ui/PLUS.webp); }
+  body.look3 #app #rulesBtn { background-image: url(../assets/v2/look3/ui/INFO.webp); } body.look3 #setBtn { background-image: url(../assets/v2/look3/ui/GEAR.webp); } body.look3 #soundBtn { background-image: url(../assets/v2/look3/ui/SOUND.webp); } body.look3 #soundBtn[aria-checked="false"] { background-image: url(../assets/v2/look3/ui/MUTE.webp); }
 </style>
 </head>
 <body>
@@ -315,26 +337,29 @@
 <dialog id="rules" aria-labelledby="rulesTitle"><header><img class="logo" alt="Chip Thief" src="../assets/v2/ui/LOGO.webp"><h2 id="rulesTitle">Rules and paytable</h2><button id="rulesClose">Close</button></header><div id="rulesBody"></div></dialog>
 <script type="module">
 // Boot: build the game core, then hand over. Nothing here decides a result or holds money.
-import { sfc32, SYMBOLS } from '../../math/model.js?v=20261208153020';
-import { VERSION, makeParams } from '../../math/params.js?v=20261208153020';
-import { RemoteServer } from './remote.js?v=20261208153020';
-import { Store } from './state.js?v=20261208153020';
-import { makeKeeper } from './persist.js?v=20261208153020';
-import { Controller } from './controller.js?v=20261208153020';
-import { makeStage, money } from './stage.js?v=20261208153020';
-import { rules } from './rules.js?v=20261208153020';
-import { countWords, BUY_NAME } from './transitions.js?v=20261208153020';
-import { MARKETS, pickMarket, problems } from './market.js?v=20261208153020';
-import { AutoPlay } from './autoplay.js?v=20261208153020';
-import { TIERS, pickTier } from '../../../../studio/web/core/quality.js?v=20261208153020';
-import { AudioManager } from '../../../../studio/web/audio/audio.js?v=20261208153020';
-import { makeSound } from './sound.js?v=20261208153020';
+import { sfc32, SYMBOLS } from '../../math/model.js?v=20261208221255';
+import { VERSION, makeParams } from '../../math/params.js?v=20261208221255';
+import { RemoteServer } from './remote.js?v=20261208221255';
+import { Store } from './state.js?v=20261208221255';
+import { makeKeeper } from './persist.js?v=20261208221255';
+import { Controller } from './controller.js?v=20261208221255';
+import { makeStage, money } from './stage.js?v=20261208221255';
+import { rules } from './rules.js?v=20261208221255';
+import { countWords, BUY_NAME } from './transitions.js?v=20261208221255';
+import { MARKETS, pickMarket, problems } from './market.js?v=20261208221255';
+import { AutoPlay } from './autoplay.js?v=20261208221255';
+import { TIERS, pickTier } from '../../../../studio/web/core/quality.js?v=20261208221255';
+import { AudioManager } from '../../../../studio/web/audio/audio.js?v=20261208221255';
+import { makeSound } from './sound.js?v=20261208221255';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), P = makeParams();
+// ?look=3 shows the trial look: its own symbols, containers, reel frame, interface pieces, logo and scene
+// (assets/v2/look3/, tools/make_look3_assets.py). The gull, the rules, the sound and all behaviour are the same.
+const LOOK = q.get('look') === '3' ? 'look3/' : ''; if (LOOK) { document.body.classList.add('look3'); for (const im of document.querySelectorAll('.env img')) im.remove(); $('rules').querySelector('img.logo').src = '../assets/v2/look3/ui/LOGO.webp'; }
 // The market profile (market.js). Great Britain unless the operator, or in this demo build a tester, says otherwise.
 const DEMO = true, MARKET = { ...pickMarket({ search: location.search, storage: localStorage, demo: DEMO }) };
 { const bad = problems(MARKET, P.stake); if (bad.length) throw new Error('market profile ' + MARKET.key + ': ' + bad.join('; ')); }
-const [startStates, frames, published] = await Promise.all([`../../math/start-states-${VERSION}.json`, '../assets/v2/frame/layout.json', `../../math/published-${VERSION}.json`].map(async f => (await fetch(f)).json()));
+const [startStates, frames, published] = await Promise.all([`../../math/start-states-${VERSION}.json`, `../assets/v2/${LOOK}frame/layout.json`, `../../math/published-${VERSION}.json`].map(async f => (await fetch(f)).json()));
 // Where results come from. With ?server=<address> (for example ?server=/api with tools/mock_server.mjs) every result,
 // the balance and the containers live on that server, the maths engine is not even loaded here, and nothing is kept in
 // this browser but a session name. Without it, the demo runs the engine in the page and saves its state locally.
@@ -345,7 +370,7 @@ if (REMOTE) {
   if (!session) { session = crypto.randomUUID(); try { localStorage.setItem(KEY, session); } catch (e) { /* as above */ } }
   server = new RemoteServer({ base: REMOTE, session, market: MARKET.key });
 } else {
-  const { LocalServer } = await import('./server.js?v=20261208153020');
+  const { LocalServer } = await import('./server.js?v=20261208221255');
   keep = makeKeeper({ area: localStorage, key: 'chip-thief-v2-demo-' + MARKET.key, modelVersion: VERSION });      // each market keeps its own demo balance
   // Review start (?near), demo only: every container begins one short of full, so each feature can be reached and looked
   // at quickly. It is not how a game starts (that is drawn from the model's long-run table) and it is said on the banner.
@@ -358,7 +383,7 @@ if (REMOTE) {
   server = new LocalServer({ random: q.get('seed') ? sfc32(+q.get('seed')) : secure(), startStates, balance: MARKET.demoBalance, stakes: MARKET.stakes, saved: loaded.state, onSave: keep.save, buy: MARKET.bonusBuy ? MARKET.bonusBuy.options : null });
 }
 const store = new Store({ server, market: MARKET });
-const stage = makeStage({ assets: '../assets/v2/', frames, symbols: SYMBOLS, rows: P.rows, need: P.need, params: P });
+const stage = makeStage({ assets: '../assets/v2/', art: LOOK, frames, symbols: SYMBOLS, rows: P.rows, need: P.need, params: P });
 // The gulls in real time. If the browser cannot do it (or ?gull=2d asks for pictures), the game plays with the still pictures instead.
 // The real-time gull (three.js and two models, about 1.4 MB compressed) is fetched after the game can be played; until
 // it is in, and wherever it cannot run, the gull is shown by his still pictures.
@@ -368,7 +393,7 @@ const stage = makeStage({ assets: '../assets/v2/', frames, symbols: SYMBOLS, row
 const SET_KEY = 'chipThiefV2Settings', settings = (() => { const d = { sound: true, tier: 'auto', music: 0.8, effects: 1 }; try { return { ...d, ...JSON.parse(localStorage.getItem(SET_KEY) || '{}') }; } catch (e) { return d; } })();
 const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) { /* private window: the choice lasts for this visit */ } };
 const AUTO_TIER = pickTier(), TIER = TIERS[q.get('tier')] ? q.get('tier') : TIERS[settings.tier] ? settings.tier : AUTO_TIER; document.documentElement.dataset.tier = TIER; document.documentElement.dataset.sound = settings.sound ? 'on' : 'off';
-const loadGull = () => q.get('gull') === '2d' ? Promise.resolve(null) : import(q.has('src') ? './gull3d.js' : './gull3d.min.js?v=20261208153020').then(m => m.makeGullLayer({ canvas: $('gulls'), lib: '../../../../studio/library/characters/chip-gull-v3/', packed: false, quality: { maxDpr: TIERS[TIER].maxDpr, antialias: TIER !== 'low', idleHalfRate: TIER === 'low' } })).catch(e => { console.warn('real-time gull not available; using pictures:', e.message); return null; });
+const loadGull = () => q.get('gull') === '2d' ? Promise.resolve(null) : import(q.has('src') ? './gull3d.js' : './gull3d.min.js?v=20261208221255').then(m => m.makeGullLayer({ canvas: $('gulls'), lib: '../../../../studio/library/characters/chip-gull-v3/', style: LOOK ? 'look3' : '', packed: false, quality: { maxDpr: TIERS[TIER].maxDpr, antialias: TIER !== 'low', idleHalfRate: TIER === 'low' } })).catch(e => { console.warn('real-time gull not available; using pictures:', e.message); return null; });
 // Sound (AUD-003): the studio's audio manager and the game's cue player. The page's settings are the one record of the
 // player's choice; nothing sounds before the first touch, and the files are fetched after the game can be played.
 const audio = new AudioManager({ storageKey: 'chipThiefV2Audio', defaults: { master: 1, music: 0.8, sfx: 1, ambience: 1 }, outputTrim: 0.75 });      // takes back most of the make-up gain the browser's compressor adds, so the measured file levels are the levels heard
@@ -388,7 +413,7 @@ function arrange() {
 }
 shortPhone.addEventListener('change', arrange); arrange();
 // Rules and paytable: written from the model each time they are opened, at the stake now selected. Available in every state.
-const showRules = () => { $('rulesBody').innerHTML = rules({ P, pub: published, market: MARKET, stake: store.view().stake, money, assets: '../assets/v2/' }) + (DEMO ? demoSwitch() : ''); if (!$('rules').open) $('rules').showModal(); $('rulesBody').scrollTop = 0; };
+const showRules = () => { $('rulesBody').innerHTML = rules({ P, pub: published, market: MARKET, stake: store.view().stake, money, assets: '../assets/v2/' + LOOK }) + (DEMO ? demoSwitch() : ''); if (!$('rules').open) $('rules').showModal(); $('rulesBody').scrollTop = 0; };
 // Demo builds only: a tester may switch market. A production build gets its market from the operator and has no switch.
 const demoSwitch = () => `<div id="demoMarket"><b>Demo version</b> (not part of the game): rules of the market being shown.<br>${Object.values(MARKETS).map(m => `<button data-market="${m.key}" aria-pressed="${m.key === MARKET.key}">${m.name}</button>`).join('')}</div>`;
 $('rulesBody').addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.market; if (k && k !== MARKET.key && store.view().state === 'idle') { try { localStorage.setItem('chipThiefV2DemoMarket', k); } catch (x) { /* the link carries it */ } location.replace(location.pathname + '?market=' + k + (q.has('test') ? '&test' : '') + (q.has('near') ? '&near' : '')); } });
@@ -466,7 +491,7 @@ if (MARKET.autoplay) {
     <label>Stop if I have lost <select id="autoLoss"><option value="">Choose</option>${opt(A.lossLimits, v => v + ' × stake')}</select></label>
     <label>Stop on a single win of <select id="autoWin">${opt(A.winLimits, v => v ? v + ' × stake or more' : 'No limit')}</select></label>
     <div class="row"><button id="autoCancel">Cancel</button><button id="autoStart" disabled>Start</button></div></dialog>`);
-  $('tools').insertAdjacentHTML('afterbegin', '<button id="autoBtn" aria-haspopup="dialog">AUTO</button>');
+  $('tools').insertAdjacentHTML('afterbegin', '<button id="autoBtn" aria-haspopup="dialog">AUTO</button>'); if (LOOK) $('bar').appendChild($('autoBtn'));      // the trial look: beside SPIN
   const END = { count: 'Auto-spin finished.', 'loss limit': 'Auto-spin stopped: your loss limit was reached.', 'win limit': 'Auto-spin stopped: a win reached your limit.', feature: 'Auto-spin stopped for Feeding Frenzy.', stopped: 'Auto-spin stopped.', insufficient: 'Auto-spin stopped: your balance is lower than the stake.' };
   auto = new AutoPlay({ market: MARKET, store, playOne: () => spin(), waitForSpin: () => new Promise(done => { const t = setInterval(() => { if (store.view().canSpin || auto.halt) { clearInterval(t); done(); } }, 50); }),
     onChange: s => { const b = $('autoBtn'); if (s.running) { b.dataset.on = '1'; b.textContent = `STOP (${s.left})`; } else { delete b.dataset.on; b.textContent = 'AUTO'; } controls(); } });
@@ -485,7 +510,7 @@ if (MARKET.bonusBuy && view.buyOptions) {
   document.body.insertAdjacentHTML('beforeend', `<dialog id="buyBox" aria-labelledby="buyTitle"><h2 id="buyTitle">Buy a round</h2><div id="buyList"></div>
     <div id="buyConfirm" hidden><p id="buyAsk"></p><div class="row"><button id="buyBack">Back</button><button id="buyYes">Confirm</button></div></div>
     <div class="row" id="buyFoot"><button id="buyCancel">Close</button></div></dialog>`);
-  $('tools').insertAdjacentHTML('afterbegin', '<button id="buyBtn" aria-haspopup="dialog">BUY</button>');
+  $('tools').insertAdjacentHTML('afterbegin', '<button id="buyBtn" aria-haspopup="dialog">BUY</button>'); if (LOOK) document.querySelector('.stake').appendChild($('buyBtn'));      // the trial look: with the stake controls, wherever the layout has put them (the compact layout moves them into the top bar)
   let chosen = null;
   const list = () => { const v = store.view(); chosen = null; $('buyConfirm').hidden = true; $('buyList').hidden = false; $('buyFoot').hidden = false;
     $('buyList').innerHTML = `<p>Pay for a Feeding Frenzy round directly, at your stake of <b>${money(v.stake)}</b>. A bought round has no spin before it and plays on containers of its own: the ones you have filled are kept and return afterwards.</p>` + v.buyOptions.map(o => { const pub = published.buy && published.buy[o.name];

@@ -3,17 +3,19 @@
 // positions (the rigged gull and the production effects replace these in ANI-002 to ANI-005 and the VFX tasks).
 //
 // Methods only start motion and return; the controller owns all timing.
-import { startPanels, boughtPanel, addedRule, exitText } from './transitions.js?v=20261208153020';
+import { startPanels, boughtPanel, addedRule, exitText } from './transitions.js?v=20261208221255';
 const NAME = { MINI: 'Midnight Raid', MAJOR: 'The Gull Gang', GRAND: 'The Big Heist' }, MARK = { MINI: '▾', MAJOR: '●', GRAND: '◆' };      // marker shapes as on the containers: chevron, round, diamond
 const TYPES = ['MINI', 'MAJOR', 'GRAND'], BOXART = { MINI: 'CRATE', MAJOR: 'CASE', GRAND: 'SAFE' }, ITEM = { MINI: 'fries', MAJOR: 'wallets', GRAND: 'rings' };
 export const FEATURE = { MINI: 'Midnight Raid: more loot lands', MAJOR: 'The Gull Gang: three reels covered', GRAND: 'The Big Heist: cash multiplied' };
 export const money = p => (p < 0 ? '−£' : '£') + (Math.abs(p) / 100).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 });      // p in pence
 
-export function makeStage({ doc = document, assets, frames, symbols, rows, need, params, flightMs = 340 }) {
+export function makeStage({ doc = document, assets, art = '', frames, symbols, rows, need, params, flightMs = 340 }) {
   const $ = id => doc.getElementById(id), maxRows = Math.max(...rows);
   // Symbol pictures come in two sizes. The small set is used when a symbol is drawn at 128 device pixels or less, which
   // is every phone layout today: a quarter of the pixels to decode and scale (PERF-006).
-  let symDir = 'symbols/256/';
+  // `art` is a folder inside the assets holding another set of symbol and container pictures under the same names
+  // (the trial look, 'look3/'); empty for the present set.
+  let symDir = art + 'symbols/256/';
   const DROP = { side: 1.1, above: 0.9, item: 0.62, far: 0.6 };      // far: where the containers sit above the reels (tall screens) he is drawn this much smaller over them, as if further off, so he does not cover their counts      // how far from a container's picture he hovers to drop an item, in gull heights; how far above an item he stops, in symbol heights
   const CARRIED = { FRY: 'FRY_C', RNG: 'RNG_C' };      // what the gull holds: the carton without its reel badge, the ring without its box (AST-003)
   const GULL = { cells: 1.55, min: 48, max: 112 };      // his standing height: in symbol heights, and the limits in px
@@ -21,8 +23,9 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
   const cues = [];                                         // audio and effect cues received
   let sound = null;                                        // the game's sound, once the page has made it (sound.js)
 
-  $('top').innerHTML = `<img id="logo" alt="Chip Thief" src="${assets}ui/LOGO.webp">` + TYPES.map(t => `<div class="box" id="${t}"><img alt="${t} container" src="${assets}containers/sheet/${BOXART[t]}.webp"><span class="n"></span><small>${FEATURE[t]}</small></div>`).join('');
+  $('top').innerHTML = `<img id="logo" alt="Chip Thief" src="${assets}${art}ui/LOGO.webp">` + TYPES.map(t => `<div class="box" id="${t}"><img alt="${t} container" src="${assets}${art}containers/sheet/${BOXART[t]}.webp"><span class="n"></span><small>${FEATURE[t]}</small></div>`).join('');
   for (const img of $('top').querySelectorAll('.box img')) img.addEventListener('load', () => { img.style.aspectRatio = `${img.naturalWidth / 9} / ${img.naturalHeight}`; });      // the shape of one state of the nine
+  const framePic = n => frames[n].file || n;                // a layout may name one picture for several of its frames
   const top = x => (maxRows - rows[x]) * cell / 2;         // shorter reels are centred
   const place = (el, x, y) => { el.style.width = el.style.height = cell + 'px'; el.style.left = x * cell + 'px'; el.style.transform = `translateY(${top(x) + y * cell}px)`; };
   // A tile is a small element with one picture. Tiles are built when a board or a tumble needs them and removed when
@@ -75,7 +78,7 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
 
   const S = {
     // Hand over drawing of the gulls to the real-time layer.
-    use3d(l) { layer = l; l.idle(acts); l.night(doc.body.classList.contains('night')); l.warm(['FRY', 'WAL', 'RNG'].map(n => `${assets}symbols/128/${CARRIED[n] || n}.webp`)); $('app').classList.add('g3d'); sync(); },
+    use3d(l) { layer = l; l.idle(acts); l.night(doc.body.classList.contains('night')); l.warm(['FRY', 'WAL', 'RNG'].map(n => `${assets}${art}symbols/128/${CARRIED[n] || n}.webp`)); $('app').classList.add('g3d'); sync(); },
     setPace(k) { pace = k; },
     // A personality clip for the gulls (ANI-002): 'smirk' after a win above the stake has been shown, or any clip by name in tests.
     gullAct(name, force = false) { return layer && (acts || force) ? layer.act(null, name, pace) : 0; },
@@ -83,8 +86,9 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
     // Fetch and decode every picture the game can show before the first spin, so no symbol, container state or scene
     // is decoded for the first time in the middle of a cascade (PERF-006). Resolves when all are ready or after `ms`.
     preload(ms = 30000) {
-      S.size(); const list = [...symbols.map(n => `${symDir}${n}.webp`), ...TYPES.map(t => `containers/sheet/${BOXART[t]}.webp`),
-        ...(doc.defaultView.matchMedia('(max-aspect-ratio: 5/4)').matches ? ['frame/KIOSK_TALL.webp', 'frame/KIOSK_SLIM.webp'] : ['frame/KIOSK.webp']), 'ui/PLATE.webp', 'ui/BAR.webp', 'ui/SPIN.webp', 'ui/MINUS.webp', 'ui/PLUS.webp', 'ui/INFO.webp', ...[doc.defaultView.matchMedia('(max-aspect-ratio: 5/4)').matches ? 'far_tall' : 'far_wide', 'deck', 'lamp'].map(k => `env/day_${k}.webp`), ...(layer ? [] : ['gull/384/perched.webp', 'gull/384/flying.webp'])];      // the base game only; the night scene comes with preloadLate()
+      S.size(); const list = [...symbols.map(n => `${symDir}${n}.webp`), ...TYPES.map(t => `${art}containers/sheet/${BOXART[t]}.webp`),
+        ...[...new Set((doc.defaultView.matchMedia('(max-aspect-ratio: 5/4)').matches ? ['KIOSK_TALL', 'KIOSK_SLIM'] : ['KIOSK']).map(framePic))].map(n => `${art}frame/${n}.webp`), ...['PLATE', 'BAR', 'SPIN', 'MINUS', 'PLUS', 'INFO'].map(n => `${art}ui/${n}.webp`),
+        ...[doc.defaultView.matchMedia('(max-aspect-ratio: 5/4)').matches ? 'far_tall' : 'far_wide', ...(art ? [] : ['deck', 'lamp'])].map(k => `${art}env/day_${k}.webp`), /* the trial look's scene is one plate */ ...(layer ? [] : ['gull/384/perched.webp', 'gull/384/flying.webp'])];      // the base game only; the night scene comes with preloadLate()
       S.kept = list.map(u => { const im = new Image(); im.src = assets + u; return im; });      // kept, so the decoded pictures are not thrown away
       // After decoding, draw every symbol once at its real size, almost invisibly, for two frames: the first board then
       // finds each picture already scaled and uploaded instead of doing all 23 in one frame.
@@ -94,7 +98,7 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
       return Promise.race([all, new Promise(done => setTimeout(() => done({ pictures: list.length, failed: -1 }), ms))]);
     },
     // What only a feature needs (the night scene): fetched and decoded once the base game can be played (PERF-003).
-    preloadLate() { const tall = doc.defaultView.matchMedia('(max-aspect-ratio: 5/4)').matches; const more = [tall ? 'far_tall' : 'far_wide', 'deck', 'lamp'].map(k => `env/night_${k}.webp`).map(u => { const im = new Image(); im.src = assets + u; im.decode().catch(() => {}); return im; }); S.kept = [...(S.kept || []), ...more]; },
+    preloadLate() { const tall = doc.defaultView.matchMedia('(max-aspect-ratio: 5/4)').matches; const more = [tall ? 'far_tall' : 'far_wide', ...(art ? [] : ['deck', 'lamp'])].map(k => `${art}env/night_${k}.webp`).map(u => { const im = new Image(); im.src = assets + u; im.decode().catch(() => {}); return im; }); S.kept = [...(S.kept || []), ...more]; },
     // ---- layout
     size() {
       // The stage holds the frame with a gull standing on it. The gull is GULL.cells symbols tall (he is the star: the owner
@@ -110,10 +114,10 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
       const wide = fit('KIOSK'), tall = fit('KIOSK_TALL'), slim = fit('KIOSK_SLIM');
       const name = W >= 620 && wide.c >= 64 ? 'KIOSK' : tall.c >= slim.c * 0.985 ? 'KIOSK_TALL' : 'KIOSK_SLIM', pick = { KIOSK: wide, KIOSK_TALL: tall, KIOSK_SLIM: slim }[name];
       const F = frames[name], w = F.window, o = F.outer, ww = w.right - w.left, wh = w.bottom - w.top;
-      cell = pick.c; gullPx = pick.g; symDir = cell * (globalThis.devicePixelRatio || 1) <= 128 ? 'symbols/128/' : 'symbols/256/'; st.style.setProperty('--gull', gullPx + 'px'); st.dataset.frame = name;
+      cell = pick.c; gullPx = pick.g; symDir = cell * (globalThis.devicePixelRatio || 1) <= 128 ? art + 'symbols/128/' : art + 'symbols/256/'; st.style.setProperty('--gull', gullPx + 'px'); st.dataset.frame = name;
       const fw = cell * 5 / ww, fh = cell * maxRows / wh, r = $('reels'), f = $('frame');
       r.style.width = cell * 5 + 'px'; r.style.height = cell * maxRows + 'px'; r.style.marginLeft = -(cell * 5) / 2 + 'px'; r.style.bottom = Math.round((o.bottom - w.bottom) * fh) + 'px';
-      if (!f.src.includes(name + '.webp')) f.src = `${assets}frame/${name}.webp`;
+      if (!f.src.includes(`${art}frame/${framePic(name)}.webp`)) f.src = `${assets}${art}frame/${framePic(name)}.webp`;
       f.style.width = fw + 'px'; f.style.height = fh + 'px'; f.style.left = r.offsetLeft - w.left * fw + 'px'; f.style.top = r.offsetTop - w.top * fh + 'px';
       perchTop = r.offsetTop - (w.top - F.perchY) * fh;
       for (const el of live) if (el.dataset.dir !== symDir) { el.dataset.dir = symDir; el.firstChild.style.backgroundImage = `url(${assets}${symDir}${el.dataset.s}.webp)`; }      // the window changed size class
@@ -176,8 +180,8 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
       const r = $('reels'); moveTo(gullFor(c), r.offsetLeft + (c.reel + .5) * cell, Math.max(gullPx / 2 + 1, r.offsetTop + top(c.reel) + (c.row + .5) * cell - cell * DROP.item - Math.max(0, gullPx - cell * .95) * .5));      // a gull taller than a symbol stops that much higher, but never above the stage (the round's information strip is there)
     },
     pickUp(c) { const b = $(c.type); b.dataset.last = money(c.pay); tiles[c.reel][c.row].classList.add('gone'); const g = gullFor(c); g.classList.add('carry');
-      if (layer) layer.carry(g._k, `${assets}symbols/128/${CARRIED[c.symbol] || c.symbol}.webp`, c.type === 'MAJOR' ? 'claw' : 'beak');      // fries and the ring in the beak, the wallet in his feet
-      g.style.setProperty('--item', `url(${assets}symbols/256/${c.symbol}.webp)`); },
+      if (layer) layer.carry(g._k, `${assets}${art}symbols/128/${CARRIED[c.symbol] || c.symbol}.webp`, c.type === 'MAJOR' ? 'claw' : 'beak');      // fries and the ring in the beak, the wallet in his feet
+      g.style.setProperty('--item', `url(${assets}${art}symbols/256/${c.symbol}.webp)`); },
     // Where he drops an item: beside the container's picture on wide screens (containers stacked, the reels to their
     // right) and above it on narrow ones (containers in a row), so that he is never over the count line under the
     // picture when it changes (QA-006).
@@ -199,7 +203,7 @@ export function makeStage({ doc = document, assets, frames, symbols, rows, need,
       // Which features this panel is about: each is shown by its own container (open), its name, its colour and its
       // marker shape, so a feature can be told apart without reading the rule text or relying on colour (UI-006).
       const types = kind === 'added' ? [d.type] : d.opened || d.types || [], f = n.querySelector('.feats'); f.textContent = '';
-      for (const t of TYPES.filter(x => types.includes(x))) { const chip = doc.createElement('span'); chip.className = 'feat'; chip.dataset.t = t; const im = doc.createElement('img'); im.alt = ''; im.src = `${assets}containers/sheet/${BOXART[t]}.webp`;
+      for (const t of TYPES.filter(x => types.includes(x))) { const chip = doc.createElement('span'); chip.className = 'feat'; chip.dataset.t = t; const im = doc.createElement('img'); im.alt = ''; im.src = `${assets}${art}containers/sheet/${BOXART[t]}.webp`;
         const src = $(t).querySelector('img'); im.style.aspectRatio = src.style.aspectRatio; const nm = doc.createElement('b'); nm.textContent = `${MARK[t]} ${NAME[t]}`; chip.append(im, nm); f.appendChild(chip); }
       n.dataset.celebrate = kind === 'end' && d.total > d.stake ? '1' : '';      // a return at or below the stake gets the plain panel (RTS 14F)
       n.dataset.kind = kind; n.querySelector('h2').textContent = h; const p = n.querySelector('p'); p.textContent = ''; lines.forEach((t, i) => { if (i) p.appendChild(doc.createElement('br')); p.appendChild(doc.createTextNode(t)); }); n.classList.add('on');

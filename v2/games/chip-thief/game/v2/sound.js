@@ -6,8 +6,8 @@
 //     refuses one anyway if the figures it is given say so (RTS 14F);
 //   - one switch silences everything; music and effects have their own levels; music drops by 6 dB under a panel.
 // Nobody has listened to this mix: levels and timing are set by measurement (tools/make_audio_v2.py, tools/test_sound.mjs).
-import { CUES, cuesFor } from './audio_cues.js?v=20261208153020';
-import { AUDIO_MAP } from './audio_map.js?v=20261208153020';
+import { CUES, cuesFor } from './audio_cues.js?v=20261208221255';
+import { AUDIO_MAP } from './audio_map.js?v=20261208221255';
 
 export const FILES = ['sfx', 'amb_day', 'music_day', 'amb_night', 'music_night'];      // in the order they are fetched
 // What each cue of the list plays. A string is a part of the effects file; null is a cue that is deliberately silent.

@@ -1,0 +1,86 @@
+{
+ "KIOSK": {
+  "file": "FRAME",
+  "image": [
+   1536,
+   1536
+  ],
+  "rows": [
+   4,
+   5,
+   5,
+   5,
+   4
+  ],
+  "window": {
+   "left": 0.10938,
+   "right": 0.89062,
+   "top": 0.10938,
+   "bottom": 0.89062
+  },
+  "outer": {
+   "left": 0.03594,
+   "right": 0.96406,
+   "top": 0.03594,
+   "bottom": 0.96406
+  },
+  "perchY": 0.03594,
+  "note": "window is the full 5 x 5 square of cells; the outer columns use the middle 4 rows"
+ },
+ "KIOSK_TALL": {
+  "file": "FRAME",
+  "image": [
+   1536,
+   1536
+  ],
+  "rows": [
+   4,
+   5,
+   5,
+   5,
+   4
+  ],
+  "window": {
+   "left": 0.10938,
+   "right": 0.89062,
+   "top": 0.10938,
+   "bottom": 0.89062
+  },
+  "outer": {
+   "left": 0.03594,
+   "right": 0.96406,
+   "top": 0.03594,
+   "bottom": 0.96406
+  },
+  "perchY": 0.03594,
+  "note": "window is the full 5 x 5 square of cells; the outer columns use the middle 4 rows"
+ },
+ "KIOSK_SLIM": {
+  "file": "FRAME",
+  "image": [
+   1536,
+   1536
+  ],
+  "rows": [
+   4,
+   5,
+   5,
+   5,
+   4
+  ],
+  "window": {
+   "left": 0.10938,
+   "right": 0.89062,
+   "top": 0.10938,
+   "bottom": 0.89062
+  },
+  "outer": {
+   "left": 0.03594,
+   "right": 0.96406,
+   "top": 0.03594,
+   "bottom": 0.96406
+  },
+  "perchY": 0.03594,
+  "note": "window is the full 5 x 5 square of cells; the outer columns use the middle 4 rows"
+ }
+}
