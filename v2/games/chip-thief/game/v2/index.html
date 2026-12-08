@@ -285,6 +285,8 @@
   body.look3 #app .box::before { content: ""; position: absolute; left: 50%; top: 2%; height: 80%; aspect-ratio: 1.55; transform: translateX(-50%); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 228, 176, .44), rgba(255, 168, 122, .17) 58%, rgba(255, 168, 122, 0)); pointer-events: none; transition: opacity 1.2s; }
   body.look3.night #app .box::before { background: radial-gradient(closest-side, rgba(156, 176, 255, .36), rgba(112, 122, 255, .13) 58%, rgba(112, 122, 255, 0)); }
   body.look3 #app .box img { position: relative; filter: drop-shadow(0 6px 9px rgba(38, 8, 72, .42)); transition: filter 1.2s, transform .15s; } body.look3 #app .box.active img { filter: drop-shadow(0 0 9px rgba(255, 224, 138, .95)) drop-shadow(0 6px 9px rgba(38, 8, 72, .42)); }
+  /* each nest stands on a post, which makes its picture taller: the picture is grown from its top edge so the nest keeps its size, and the foot of the post goes behind the count plate */
+  body.look3 #app .box img { transform: scale(1.085); transform-origin: 50% 0; } body.look3 #app .box.bump img { transform: scale(1.13); }
   body.look3.night #app .box img { filter: brightness(.9) saturate(.9) drop-shadow(0 6px 9px rgba(4, 6, 30, .5)); } body.look3.night #app .box.active img { filter: brightness(.9) saturate(.9) drop-shadow(0 0 9px rgba(255, 224, 138, .95)) drop-shadow(0 6px 9px rgba(4, 6, 30, .5)); }
   /* Bought rounds and auto-spin (never offered in Great Britain: market.js). In this look BUY sits in the lower bar with the stake
      controls and AUTO sits beside SPIN (the page moves the two buttons there). Word buttons are enamel in a gold rim; red spends or stops. */
@@ -342,20 +344,20 @@
 <dialog id="rules" aria-labelledby="rulesTitle"><header><img class="logo" alt="Chip Thief" src="../assets/v2/ui/LOGO.webp"><h2 id="rulesTitle">Rules and paytable</h2><button id="rulesClose">Close</button></header><div id="rulesBody"></div></dialog>
 <script type="module">
 // Boot: build the game core, then hand over. Nothing here decides a result or holds money.
-import { sfc32, SYMBOLS } from '../../math/model.js?v=20261208231733';
-import { VERSION, makeParams } from '../../math/params.js?v=20261208231733';
-import { RemoteServer } from './remote.js?v=20261208231733';
-import { Store } from './state.js?v=20261208231733';
-import { makeKeeper } from './persist.js?v=20261208231733';
-import { Controller } from './controller.js?v=20261208231733';
-import { makeStage, money } from './stage.js?v=20261208231733';
-import { rules } from './rules.js?v=20261208231733';
-import { countWords, BUY_NAME } from './transitions.js?v=20261208231733';
-import { MARKETS, pickMarket, problems } from './market.js?v=20261208231733';
-import { AutoPlay } from './autoplay.js?v=20261208231733';
-import { TIERS, pickTier } from '../../../../studio/web/core/quality.js?v=20261208231733';
-import { AudioManager } from '../../../../studio/web/audio/audio.js?v=20261208231733';
-import { makeSound } from './sound.js?v=20261208231733';
+import { sfc32, SYMBOLS } from '../../math/model.js?v=20261209013159';
+import { VERSION, makeParams } from '../../math/params.js?v=20261209013159';
+import { RemoteServer } from './remote.js?v=20261209013159';
+import { Store } from './state.js?v=20261209013159';
+import { makeKeeper } from './persist.js?v=20261209013159';
+import { Controller } from './controller.js?v=20261209013159';
+import { makeStage, money } from './stage.js?v=20261209013159';
+import { rules } from './rules.js?v=20261209013159';
+import { countWords, BUY_NAME } from './transitions.js?v=20261209013159';
+import { MARKETS, pickMarket, problems } from './market.js?v=20261209013159';
+import { AutoPlay } from './autoplay.js?v=20261209013159';
+import { TIERS, pickTier } from '../../../../studio/web/core/quality.js?v=20261209013159';
+import { AudioManager } from '../../../../studio/web/audio/audio.js?v=20261209013159';
+import { makeSound } from './sound.js?v=20261209013159';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), P = makeParams();
 // ?look=3 shows the trial look: its own symbols, containers, reel frame, interface pieces, logo and scene
@@ -375,7 +377,7 @@ if (REMOTE) {
   if (!session) { session = crypto.randomUUID(); try { localStorage.setItem(KEY, session); } catch (e) { /* as above */ } }
   server = new RemoteServer({ base: REMOTE, session, market: MARKET.key });
 } else {
-  const { LocalServer } = await import('./server.js?v=20261208231733');
+  const { LocalServer } = await import('./server.js?v=20261209013159');
   keep = makeKeeper({ area: localStorage, key: 'chip-thief-v2-demo-' + MARKET.key, modelVersion: VERSION });      // each market keeps its own demo balance
   // Review start (?near), demo only: every container begins one short of full, so each feature can be reached and looked
   // at quickly. It is not how a game starts (that is drawn from the model's long-run table) and it is said on the banner.
@@ -398,7 +400,7 @@ const stage = makeStage({ assets: '../assets/v2/', art: LOOK, frames, symbols: S
 const SET_KEY = 'chipThiefV2Settings', settings = (() => { const d = { sound: true, tier: 'auto', music: 0.8, effects: 1 }; try { return { ...d, ...JSON.parse(localStorage.getItem(SET_KEY) || '{}') }; } catch (e) { return d; } })();
 const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) { /* private window: the choice lasts for this visit */ } };
 const AUTO_TIER = pickTier(), TIER = TIERS[q.get('tier')] ? q.get('tier') : TIERS[settings.tier] ? settings.tier : AUTO_TIER; document.documentElement.dataset.tier = TIER; document.documentElement.dataset.sound = settings.sound ? 'on' : 'off';
-const loadGull = () => q.get('gull') === '2d' ? Promise.resolve(null) : import(q.has('src') ? './gull3d.js' : './gull3d.min.js?v=20261208231733').then(m => m.makeGullLayer({ canvas: $('gulls'), lib: '../../../../studio/library/characters/chip-gull-v3/', style: LOOK ? 'look3' : '', packed: false, quality: { maxDpr: TIERS[TIER].maxDpr, antialias: TIER !== 'low', idleHalfRate: TIER === 'low' } })).catch(e => { console.warn('real-time gull not available; using pictures:', e.message); return null; });
+const loadGull = () => q.get('gull') === '2d' ? Promise.resolve(null) : import(q.has('src') ? './gull3d.js' : './gull3d.min.js?v=20261209013159').then(m => m.makeGullLayer({ canvas: $('gulls'), lib: '../../../../studio/library/characters/chip-gull-v3/', style: LOOK ? 'look3' : '', packed: false, quality: { maxDpr: TIERS[TIER].maxDpr, antialias: TIER !== 'low', idleHalfRate: TIER === 'low' } })).catch(e => { console.warn('real-time gull not available; using pictures:', e.message); return null; });
 // Sound (AUD-003): the studio's audio manager and the game's cue player. The page's settings are the one record of the
 // player's choice; nothing sounds before the first touch, and the files are fetched after the game can be played.
 const audio = new AudioManager({ storageKey: 'chipThiefV2Audio', defaults: { master: 1, music: 0.8, sfx: 1, ambience: 1 }, outputTrim: 0.75 });      // takes back most of the make-up gain the browser's compressor adds, so the measured file levels are the levels heard

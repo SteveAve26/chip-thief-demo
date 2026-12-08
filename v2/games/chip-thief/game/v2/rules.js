@@ -4,7 +4,7 @@
 //
 // rules({ P, pub, market, stake, money, assets }) -> HTML string. Pure: no page access.
 
-import { countWords, BUY_NAME } from './transitions.js?v=20261208231733';
+import { countWords, BUY_NAME } from './transitions.js?v=20261209013159';
 
 const HIGH = ['LOB', 'FSH', 'SUN', 'HUT', 'DCK'], LOW = ['A', 'K', 'Q', 'J', 'T'];
 export const SYMBOL_NAME = { LOB: 'Lobster', FSH: 'Fish supper', SUN: 'Sunglasses', HUT: 'Beach hut', DCK: 'Deckchair', A: 'A', K: 'K', Q: 'Q', J: 'J', T: '10', WILD: 'Wild (no-feeding sign)', FRY: 'Fries', WAL: 'Wallet', RNG: 'Diamond ring' };
