@@ -315,20 +315,20 @@
 <dialog id="rules" aria-labelledby="rulesTitle"><header><img class="logo" alt="Chip Thief" src="../assets/v2/ui/LOGO.webp"><h2 id="rulesTitle">Rules and paytable</h2><button id="rulesClose">Close</button></header><div id="rulesBody"></div></dialog>
 <script type="module">
 // Boot: build the game core, then hand over. Nothing here decides a result or holds money.
-import { sfc32, SYMBOLS } from '../../math/model.js?v=20261207162509';
-import { VERSION, makeParams } from '../../math/params.js?v=20261207162509';
-import { RemoteServer } from './remote.js?v=20261207162509';
-import { Store } from './state.js?v=20261207162509';
-import { makeKeeper } from './persist.js?v=20261207162509';
-import { Controller } from './controller.js?v=20261207162509';
-import { makeStage, money } from './stage.js?v=20261207162509';
-import { rules } from './rules.js?v=20261207162509';
-import { countWords, BUY_NAME } from './transitions.js?v=20261207162509';
-import { MARKETS, pickMarket, problems } from './market.js?v=20261207162509';
-import { AutoPlay } from './autoplay.js?v=20261207162509';
-import { TIERS, pickTier } from '../../../../studio/web/core/quality.js?v=20261207162509';
-import { AudioManager } from '../../../../studio/web/audio/audio.js?v=20261207162509';
-import { makeSound } from './sound.js?v=20261207162509';
+import { sfc32, SYMBOLS } from '../../math/model.js?v=20261208153020';
+import { VERSION, makeParams } from '../../math/params.js?v=20261208153020';
+import { RemoteServer } from './remote.js?v=20261208153020';
+import { Store } from './state.js?v=20261208153020';
+import { makeKeeper } from './persist.js?v=20261208153020';
+import { Controller } from './controller.js?v=20261208153020';
+import { makeStage, money } from './stage.js?v=20261208153020';
+import { rules } from './rules.js?v=20261208153020';
+import { countWords, BUY_NAME } from './transitions.js?v=20261208153020';
+import { MARKETS, pickMarket, problems } from './market.js?v=20261208153020';
+import { AutoPlay } from './autoplay.js?v=20261208153020';
+import { TIERS, pickTier } from '../../../../studio/web/core/quality.js?v=20261208153020';
+import { AudioManager } from '../../../../studio/web/audio/audio.js?v=20261208153020';
+import { makeSound } from './sound.js?v=20261208153020';
 
 const $ = id => document.getElementById(id), q = new URLSearchParams(location.search), P = makeParams();
 // The market profile (market.js). Great Britain unless the operator, or in this demo build a tester, says otherwise.
@@ -345,7 +345,7 @@ if (REMOTE) {
   if (!session) { session = crypto.randomUUID(); try { localStorage.setItem(KEY, session); } catch (e) { /* as above */ } }
   server = new RemoteServer({ base: REMOTE, session, market: MARKET.key });
 } else {
-  const { LocalServer } = await import('./server.js?v=20261207162509');
+  const { LocalServer } = await import('./server.js?v=20261208153020');
   keep = makeKeeper({ area: localStorage, key: 'chip-thief-v2-demo-' + MARKET.key, modelVersion: VERSION });      // each market keeps its own demo balance
   // Review start (?near), demo only: every container begins one short of full, so each feature can be reached and looked
   // at quickly. It is not how a game starts (that is drawn from the model's long-run table) and it is said on the banner.
@@ -368,7 +368,7 @@ const stage = makeStage({ assets: '../assets/v2/', frames, symbols: SYMBOLS, row
 const SET_KEY = 'chipThiefV2Settings', settings = (() => { const d = { sound: true, tier: 'auto', music: 0.8, effects: 1 }; try { return { ...d, ...JSON.parse(localStorage.getItem(SET_KEY) || '{}') }; } catch (e) { return d; } })();
 const saveSettings = () => { try { localStorage.setItem(SET_KEY, JSON.stringify(settings)); } catch (e) { /* private window: the choice lasts for this visit */ } };
 const AUTO_TIER = pickTier(), TIER = TIERS[q.get('tier')] ? q.get('tier') : TIERS[settings.tier] ? settings.tier : AUTO_TIER; document.documentElement.dataset.tier = TIER; document.documentElement.dataset.sound = settings.sound ? 'on' : 'off';
-const loadGull = () => q.get('gull') === '2d' ? Promise.resolve(null) : import(q.has('src') ? './gull3d.js' : './gull3d.min.js?v=20261207162509').then(m => m.makeGullLayer({ canvas: $('gulls'), lib: '../../../../studio/library/characters/chip-gull-v3/', packed: false, quality: { maxDpr: TIERS[TIER].maxDpr, antialias: TIER !== 'low', idleHalfRate: TIER === 'low' } })).catch(e => { console.warn('real-time gull not available; using pictures:', e.message); return null; });
+const loadGull = () => q.get('gull') === '2d' ? Promise.resolve(null) : import(q.has('src') ? './gull3d.js' : './gull3d.min.js?v=20261208153020').then(m => m.makeGullLayer({ canvas: $('gulls'), lib: '../../../../studio/library/characters/chip-gull-v3/', packed: false, quality: { maxDpr: TIERS[TIER].maxDpr, antialias: TIER !== 'low', idleHalfRate: TIER === 'low' } })).catch(e => { console.warn('real-time gull not available; using pictures:', e.message); return null; });
 // Sound (AUD-003): the studio's audio manager and the game's cue player. The page's settings are the one record of the
 // player's choice; nothing sounds before the first touch, and the files are fetched after the game can be played.
 const audio = new AudioManager({ storageKey: 'chipThiefV2Audio', defaults: { master: 1, music: 0.8, sfx: 1, ambience: 1 }, outputTrim: 0.75 });      // takes back most of the make-up gain the browser's compressor adds, so the measured file levels are the levels heard
@@ -394,7 +394,9 @@ const demoSwitch = () => `<div id="demoMarket"><b>Demo version</b> (not part of 
 $('rulesBody').addEventListener('click', e => { const k = e.target.dataset && e.target.dataset.market; if (k && k !== MARKET.key && store.view().state === 'idle') { try { localStorage.setItem('chipThiefV2DemoMarket', k); } catch (x) { /* the link carries it */ } location.replace(location.pathname + '?market=' + k + (q.has('test') ? '&test' : '') + (q.has('near') ? '&near' : '')); } });
 $('rulesBtn').onclick = showRules; $('rulesClose').onclick = () => $('rules').close();
 // ---- settings and sound
-const showSound = () => { $('soundBtn').setAttribute('aria-checked', String(settings.sound)); $('soundState').textContent = settings.sound ? 'Sound on' : 'Sound off'; $('soundNote').textContent = settings.sound ? 'Music, the sea and effects. Starts after your first tap.' : 'Everything is silent.'; $('musicLev').value = Math.round(settings.music * 100); $('fxLev').value = Math.round(settings.effects * 100); $('musicLev').disabled = $('fxLev').disabled = !settings.sound; document.documentElement.dataset.sound = settings.sound ? 'on' : 'off'; };
+// What the sound is doing, in words, so a player (or a tester on a phone) can tell a silent phone from a fault.
+const soundStatus = () => { const i = sound.info(); if (i.failed.length) return 'The sound files could not be loaded on this device.'; if (i.state !== 'running') return 'Music, the sea and effects. Starts after your first tap.'; if (!i.loaded.length) return 'Loading the sound.'; return 'Playing. If you hear nothing, check the volume and the silent switch of your phone.'; };
+const showSound = () => { $('soundBtn').setAttribute('aria-checked', String(settings.sound)); $('soundState').textContent = settings.sound ? 'Sound on' : 'Sound off'; $('soundNote').textContent = settings.sound ? soundStatus() : 'Everything is silent.'; $('musicLev').value = Math.round(settings.music * 100); $('fxLev').value = Math.round(settings.effects * 100); $('musicLev').disabled = $('fxLev').disabled = !settings.sound; document.documentElement.dataset.sound = settings.sound ? 'on' : 'off'; };
 $('setBtn').onclick = () => { showSound(); $('tierAuto').textContent = ` (${{ high: 'High', medium: 'Standard', low: 'Reduced' }[AUTO_TIER]} on this device)`; for (const r of document.querySelectorAll('#tierSet input')) r.checked = r.value === settings.tier; $('settings').showModal(); };
 $('setClose').onclick = () => $('settings').close(); $('settings').addEventListener('click', e => { if (e.target === $('settings')) $('settings').close(); });
 $('soundBtn').onclick = () => { settings.sound = !settings.sound; saveSettings(); showSound(); sound.setEnabled(settings.sound); };

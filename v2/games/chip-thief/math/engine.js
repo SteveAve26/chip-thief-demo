@@ -2,8 +2,8 @@
 // container counts per stake level, asks the model for one paid cycle, and returns the complete outcome as plain data
 // for the presentation to replay. It adds no rules of its own. In production this runs on the game server; in the demo
 // and in tests it runs in the browser or in Node behind the same interface.
-import { build, SYMBOLS, WILD, TYPES } from './model.js?v=20261207162509';
-import { makeParams } from './params.js?v=20261207162509';
+import { build, SYMBOLS, WILD, TYPES } from './model.js?v=20261208153020';
+import { makeParams } from './params.js?v=20261208153020';
 
 export { SYMBOLS, TYPES };
 const names = mask => TYPES.filter((_, i) => mask >> i & 1), reels = mask => [0, 1, 2, 3, 4].filter(r => mask >> r & 1);

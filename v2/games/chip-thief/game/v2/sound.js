@@ -6,8 +6,8 @@
 //     refuses one anyway if the figures it is given say so (RTS 14F);
 //   - one switch silences everything; music and effects have their own levels; music drops by 6 dB under a panel.
 // Nobody has listened to this mix: levels and timing are set by measurement (tools/make_audio_v2.py, tools/test_sound.mjs).
-import { CUES, cuesFor } from './audio_cues.js?v=20261207162509';
-import { AUDIO_MAP } from './audio_map.js?v=20261207162509';
+import { CUES, cuesFor } from './audio_cues.js?v=20261208153020';
+import { AUDIO_MAP } from './audio_map.js?v=20261208153020';
 
 export const FILES = ['sfx', 'amb_day', 'music_day', 'amb_night', 'music_night'];      // in the order they are fetched
 // What each cue of the list plays. A string is a part of the effects file; null is a cue that is deliberately silent.
@@ -36,9 +36,9 @@ export function makeSound({ audio, base, format, map = AUDIO_MAP, files = null, 
     audio, map,
     // Fetch the files (bytes now, decoding at the first touch). Called once the game itself can be played. The loops
     // wait for `after` (the page passes the arrival of the 3D gull), so on a slow connection the picture comes first.
-    load(after = null) { if (loaded) return; loaded = true; const url = f => [f, files ? files[f] : `${base}${f}.${format}`];
-      audio.load(Object.fromEntries([url(FILES[0])]), { early: true });      // the effects first, on their own, so a slow connection has them soonest
-      Promise.all([audio.bytes.get(FILES[0]), after].map(x => Promise.resolve(x).catch(() => {}))).then(() => audio.load(Object.fromEntries(FILES.slice(1).map(url)), { early: true })); for (const f of FILES) audio.whenLoaded(f).then(ok => { if (ok && started) S.scene(want, { force: true }); }); },
+    load(after = null) { if (loaded) return; loaded = true; const url = f => [f, files ? files[f] : `${base}${f}.${format}`], other = format === 'ogg' ? 'm4a' : 'ogg', alt = files ? null : Object.fromEntries(FILES.map(f => [f, `${base}${f}.${other}`]));      // the other file type is tried if the first cannot be decoded
+      audio.load(Object.fromEntries([url(FILES[0])]), { early: true, alt });      // the effects first, on their own, so a slow connection has them soonest
+      Promise.all([audio.bytes.get(FILES[0]), after].map(x => Promise.resolve(x).catch(() => {}))).then(() => audio.load(Object.fromEntries(FILES.slice(1).map(url)), { early: true, alt })); for (const f of FILES) audio.whenLoaded(f).then(ok => { if (ok && started) S.scene(want, { force: true }); }); },
     // One part of the effects file.
     fx(name, { delay = 0, pan = 0, rate = 1, vol = 1, vary = VARY[name] || 0 } = {}) {
       const p = map.sfx[name]; if (!p || !audio.ready) return null;
@@ -75,7 +75,7 @@ export function makeSound({ audio, base, format, map = AUDIO_MAP, files = null, 
     setEnabled(on) { audio.setMuted(!on); if (on) S.load(); },
     setLevels({ music: m, effects: e }) { if (m != null) audio.setVolume('music', m); if (e != null) { audio.setVolume('sfx', e); audio.setVolume('ambience', e); } },
     // For tests.
-    info() { return { ready: audio.ready, state: audio.ctx ? audio.ctx.state : 'none', muted: audio.muted, scene, want, amb: amb && amb.name, music: music && music.name, loaded: FILES.filter(f => audio.buffers.get(f)), failed: [...audio.failed], refused: [...refused], settings: { ...audio.settings }, ducks: { ...audio.ducks }, latencyMs: audio.ctx ? Math.round(((audio.ctx.baseLatency || 0) + (audio.ctx.outputLatency || 0)) * 1000) : null, format, log: audio.log.slice(-300) }; },
+    info() { return { ready: audio.ready, state: audio.ctx ? audio.ctx.state : 'none', muted: audio.muted, scene, want, amb: amb && amb.name, music: music && music.name, loaded: FILES.filter(f => audio.buffers.get(f)), failed: [...audio.failed], usedAlt: [...audio.usedAlt], refused: [...refused], settings: { ...audio.settings }, ducks: { ...audio.ducks }, latencyMs: audio.ctx ? Math.round(((audio.ctx.baseLatency || 0) + (audio.ctx.outputLatency || 0)) * 1000) : null, format, log: audio.log.slice(-300) }; },
   };
   audio.onUnlock.push(() => { started = true; S.scene(want, { force: true }); });
   return S;

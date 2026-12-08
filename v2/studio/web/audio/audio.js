@@ -14,11 +14,14 @@ export class AudioManager {
     this.ctx = null; this.buses = {}; this.buffers = new Map(); this.pending = new Map();
     this.basePath = basePath; this.storageKey = storageKey; this.noise = null; this.onUnlock = [];
     this.settings = { master: 0.9, music: 0.6, sfx: 1.0, ambience: 0.7, muted: false, ...defaults };
-    this.bytes = new Map(); this.waiters = new Map(); this.ducks = {}; this.log = []; this.count = 0; this.failed = [];
+    this.bytes = new Map(); this.waiters = new Map(); this.ducks = {}; this.log = []; this.count = 0; this.failed = []; this.alts = new Map(); this.usedAlt = [];
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem(storageKey) || '{}')); } catch { /* storage blocked */ }
     this._unlock = this._unlock.bind(this);
-    for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, this._unlock, { passive: true });
-    document.addEventListener('visibilitychange', () => { if (this.ctx) (document.hidden ? this.ctx.suspend() : this.ctx.resume()); });
+    // Safari on iPhone lets audio start only from touchend, click or a key, not from pointerdown: every one is listened
+    // to, for the whole life of the page, so a context that is suspended or interrupted (a call, another app) is
+    // resumed by the next touch.
+    for (const ev of ['pointerdown', 'pointerup', 'touchend', 'mousedown', 'click', 'keydown']) addEventListener(ev, this._unlock, { passive: true, capture: true });
+    document.addEventListener('visibilitychange', () => { if (this.ctx) { const p = document.hidden ? this.ctx.suspend() : this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } });
   }
   get ready() { return !!this.ctx && this.ctx.state === 'running'; }
   get now() { return this.ctx ? this.ctx.currentTime : 0; }
@@ -26,7 +29,7 @@ export class AudioManager {
   static format() { try { const a = document.createElement('audio'); return a.canPlayType('audio/ogg; codecs="vorbis"') ? 'ogg' : 'm4a'; } catch { return 'm4a'; } }
 
   _unlock() {
-    if (this.ctx) { if (this.ctx.state === 'suspended' && !document.hidden) this.ctx.resume(); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running' && !document.hidden) { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); } return; }      // 'suspended', or Safari's 'interrupted'
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
@@ -42,8 +45,15 @@ export class AudioManager {
     let last = 0;
     for (let i = 0; i < len; i++) { const w = Math.random() * 2 - 1; last = (last + 0.04 * w) / 1.04; d[i] = last * 6 + w * 0.2; }
     for (const [name, url] of this.pending) this._fetch(name, url);
-    this.onUnlock.splice(0).forEach(fn => fn());
+    // onUnlock runs when sound can really be heard. A context made in an event Safari does not accept starts suspended:
+    // the callbacks then wait for it to run (the next accepted event resumes it).
+    const go = () => { if (this.ctx.state === 'running') this.onUnlock.splice(0).forEach(fn => fn()); };
+    this.ctx.addEventListener('statechange', go);
+    if (this.ctx.state !== 'running') { const p = this.ctx.resume(); if (p && p.catch) p.catch(() => {}); }
+    go();
   }
+  // Decode with the callback form as well as the promise, for Safari versions that return no promise.
+  _decode(bytes) { return new Promise((ok, no) => { let p; try { p = this.ctx.decodeAudioData(bytes, ok, no); } catch (e) { no(e); return; } if (p && p.then) p.then(ok, no); }); }
   _applyVolumes(t = 0.03) {
     if (!this.ctx) return;
     const s = this.settings;
@@ -59,10 +69,13 @@ export class AudioManager {
 
   // Register samples: { name: 'file.ogg' }. They download once audio is unlocked.
   // With { early: true } the bytes are fetched now and only decoded at the gesture, so the first sounds are not late.
-  load(map, { early = false } = {}) {
+  // `alt` gives a second file for a name ({ name: 'file.m4a' }), tried if the first cannot be fetched or decoded:
+  // a browser can say it plays a type and still fail to decode it.
+  load(map, { early = false, alt = null } = {}) {
+    const full = file => /^(\.|\/|https?:|blob:|data:)/.test(file) ? file : this.basePath + file;
     for (const [name, file] of Object.entries(map)) {
-      const url = /^(\.|\/|https?:|blob:|data:)/.test(file) ? file : this.basePath + file;
-      this.pending.set(name, url);
+      const url = full(file);
+      this.pending.set(name, url); if (alt && alt[name]) this.alts.set(name, full(alt[name]));
       if (this.ctx) this._fetch(name, url);
       else if (early && !this.bytes.has(name)) { const got = fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }); got.catch(() => {}); this.bytes.set(name, got); }
     }
@@ -74,8 +87,10 @@ export class AudioManager {
     if (this.buffers.has(name)) return;
     this.buffers.set(name, null);
     (this.bytes.get(name) || fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }))
-      .then(b => this.ctx.decodeAudioData(b)).then(buf => { this.buffers.set(name, buf); this.bytes.delete(name); this._settle(name, true); })
-      .catch(e => { this.buffers.delete(name); this.bytes.delete(name); this.failed.push(name); this._settle(name, false); console.warn('audio: failed to load', name, e); });
+      .then(b => this._decode(b)).then(buf => { this.buffers.set(name, buf); this.bytes.delete(name); this._settle(name, true); })
+      .catch(e => { this.buffers.delete(name); this.bytes.delete(name);
+        const other = this.alts.get(name); if (other && other !== url) { this.alts.delete(name); this.usedAlt.push(name); this.pending.set(name, other); this._fetch(name, other); return; }
+        this.failed.push(name); this._settle(name, false); console.warn('audio: failed to load', name, e); });
   }
   _out(bus, pan, vol) {
     const g = this.ctx.createGain(); g.gain.value = vol;

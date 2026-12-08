@@ -3,7 +3,7 @@
 // positions (the rigged gull and the production effects replace these in ANI-002 to ANI-005 and the VFX tasks).
 //
 // Methods only start motion and return; the controller owns all timing.
-import { startPanels, boughtPanel, addedRule, exitText } from './transitions.js?v=20261207162509';
+import { startPanels, boughtPanel, addedRule, exitText } from './transitions.js?v=20261208153020';
 const NAME = { MINI: 'Midnight Raid', MAJOR: 'The Gull Gang', GRAND: 'The Big Heist' }, MARK = { MINI: '▾', MAJOR: '●', GRAND: '◆' };      // marker shapes as on the containers: chevron, round, diamond
 const TYPES = ['MINI', 'MAJOR', 'GRAND'], BOXART = { MINI: 'CRATE', MAJOR: 'CASE', GRAND: 'SAFE' }, ITEM = { MINI: 'fries', MAJOR: 'wallets', GRAND: 'rings' };
 export const FEATURE = { MINI: 'Midnight Raid: more loot lands', MAJOR: 'The Gull Gang: three reels covered', GRAND: 'The Big Heist: cash multiplied' };
